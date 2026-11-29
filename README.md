@@ -4,12 +4,49 @@ A plugin for Claude Code and the GitHub Copilot command line that gives all the 
 
 It is for people whose work runs across several repositories, or across many sessions on one, and who are tired of telling each new session where things stand.
 
-Works with:
-
-- **[Claude Code](docs/install.md#install)**
-- **[GitHub Copilot CLI](docs/install.md#on-the-copilot-command-line)**
-
 ![How context-central works: connections such as GitHub, Jira, Azure DevOps or anything else you use bring tickets, pull requests and threads into the map, saved in full. The map holds three tiers, and a session is given the hub and the live index at the start, the state file and the notes when your prompt names the work, and the deep tier and evidence only when asked. Five skills do the work, each starting from the files the last one wrote, and every step writes its files back to the map](docs/how-it-works.png)
+
+## Install
+
+It works with Claude Code and the GitHub Copilot CLI. One paste for your host, then one skill. It needs Node 22.18 or later: [What it needs](#what-it-needs) has the rest.
+
+### 1. Get the plugin
+
+<details>
+<summary><strong>Claude Code</strong></summary>
+
+```sh
+claude plugin marketplace add azamkhanuk/claude-plugins
+claude plugin install context-central@azamkhanuk
+```
+
+A release reaches you with `claude plugin update context-central@azamkhanuk`, or by itself once you turn on Enable auto-update under `/plugin`.
+
+</details>
+
+<details>
+<summary><strong>GitHub Copilot CLI</strong></summary>
+
+```sh
+copilot plugin marketplace add azamkhanuk/claude-plugins
+copilot plugin install context-central@azamkhanuk
+```
+
+The first command writes the marketplace into `~/.copilot/settings.json`. Give that entry `"autoUpdate": true`, once, so that it reads as below and a release reaches you by itself:
+
+```json
+{
+  "extraKnownMarketplaces": {
+    "azamkhanuk": { "source": { "source": "github", "repo": "azamkhanuk/claude-plugins" }, "autoUpdate": true }
+  }
+}
+```
+
+</details>
+
+### 2. Run `/context-central:onboard`
+
+Start a session in the folder that holds your checkouts and run it once: it sets the map up. Then start a fresh session so the hub loads. On Claude Code that is `/clear` in the terminal, or **+ New session** in the desktop app.
 
 ## What it does
 
@@ -67,50 +104,18 @@ Two rules keep it honest:
 
 [What it runs, what it writes and how to remove it](docs/what-it-runs.md) has all of it: each program it starts, each place it writes outside the map, and how to take every trace away.
 
-## Install
+## What it needs
 
-It needs:
-
-- Claude Code 2.1.275 or later
-- Node 22.18 or later, as `node` on the `PATH` Claude Code starts with
+- Claude Code 2.1.275 or later, or the Copilot command line 1.0.116 or later
+- Node 22.18 or later, as `node` on the `PATH` your host starts with
 - macOS, Linux (WSL included) or Windows
 - on Windows, Git for Windows as well
 
 There are no runtime dependencies. It is written in TypeScript, which Node runs as it is: nothing is compiled or installed. With no Node, Claude Code reports that a hook could not be started each time one would run; with a Node that is too old, the plugin says so in one line. [What it needs](docs/install.md#what-it-needs) has both lines.
 
-```sh
-claude plugin marketplace add azamkhanuk/claude-plugins
-claude plugin install context-central@azamkhanuk
-```
-
-Then start a session in the folder that holds your checkouts and run:
-
-```
-/context-central:onboard
-```
-
-Start a fresh session afterwards so the hub loads: `/clear` in the terminal, or **+ New session** in the desktop app.
-
 ### On the GitHub Copilot command line
 
-From 0.22.0 the plugin works on the Copilot command line too, installed from the same marketplace, and there it follows Copilot's own ways:
-
-```sh
-copilot plugin marketplace add azamkhanuk/claude-plugins
-copilot plugin install context-central@azamkhanuk
-```
-
-The first command writes the marketplace into `~/.copilot/settings.json`. Give that entry `"autoUpdate": true`, once, so that it reads as below and a release reaches you by itself:
-
-```json
-{
-  "extraKnownMarketplaces": {
-    "azamkhanuk": { "source": { "source": "github", "repo": "azamkhanuk/claude-plugins" }, "autoUpdate": true }
-  }
-}
-```
-
-Copilot loads a side of the plugin made for it, a manifest, a hooks file and agents of its own, beside the skills both hosts share. `/context-central:onboard` sets a map up Copilot's way there: `.github/copilot-instructions.md` as the hub, the plugin shared through `.github/copilot/settings.json`, and a tool allowed the way Copilot allows one.
+From 0.22.0 the plugin works on the Copilot command line too, installed from the same marketplace, and there it follows Copilot's own ways. Copilot loads a side of the plugin made for it, a manifest, a hooks file and agents of its own, beside the skills both hosts share. `/context-central:onboard` sets a map up Copilot's way there: `.github/copilot-instructions.md` as the hub, the plugin shared through `.github/copilot/settings.json`, and a tool allowed the way Copilot allows one.
 
 Less has been shown there than on Claude Code. On Copilot 1.0.116 the install, an update by itself, both hooks, the command, the loading of a skill and all five agents were each run, the sessions against a stand-in model, and no skill has been run to its end there with any model: of the seven only `checkpoint` was loaded, and none with one of GitHub's models. [On the Copilot command line](docs/install.md#on-the-copilot-command-line) says what Copilot asks you to allow, what works only in a session with you in it, and what each run showed.
 
