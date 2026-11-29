@@ -1,11 +1,13 @@
 # context-central
 
-[![Works with Claude Code](https://img.shields.io/badge/works_with-Claude_Code-D97757?style=for-the-badge)](docs/install.md#install)
-[![Works with GitHub Copilot CLI](https://img.shields.io/badge/works_with-GitHub_Copilot_CLI-24292F?style=for-the-badge)](docs/install.md#on-the-copilot-command-line)
-
 A plugin for Claude Code and the GitHub Copilot command line that gives all the context behind your work one central place: a map of plain Markdown notes about your repositories and the work in flight.
 
 It is for people whose work runs across several repositories, or across many sessions on one, and who are tired of telling each new session where things stand.
+
+Works with:
+
+- **[Claude Code](docs/install.md#install)**
+- **[GitHub Copilot CLI](docs/install.md#on-the-copilot-command-line)**
 
 ![How context-central works: connections such as GitHub, Jira, Azure DevOps or anything else you use bring tickets, pull requests and threads into the map, saved in full. The map holds three tiers, and a session is given the hub and the live index at the start, the state file and the notes when your prompt names the work, and the deep tier and evidence only when asked. Five skills do the work, each starting from the files the last one wrote, and every step writes its files back to the map](docs/how-it-works.png)
 
