@@ -2,6 +2,21 @@
 
 Each release of context-central, newest first. The version is the one in `.claude-plugin/plugin.json`, which `plugin.json` at the root carries too from 0.22.0. An installed copy stays on its release until `claude plugin update` finds a newer one under the id it was installed as, `context-central@azamkhanuk` or, for a copy installed before 0.14.0, `context-central@context-central`, or until auto-update does where that is on.
 
+## 0.23.0 - 2026-12-03
+
+On the GitHub Copilot command line the plugin installs from a marketplace of its own, `azamkhanuk/copilot-plugins`, which lists only what runs on Copilot. It is named `azamkhanuk`, as Claude Code's is, so the plugin's id stays `context-central@azamkhanuk` on both hosts. On Claude Code nothing changes.
+
+- **On Copilot.** `copilot plugin marketplace add azamkhanuk/copilot-plugins`, then `copilot plugin install context-central@azamkhanuk`. `init --print-settings` prints that address on Copilot, and the steps `context-central host` prints there for setting a map up give it, so Copilot's steps name Claude nowhere. `docs/install.md` and the README give it too.
+- **The launcher**, where it finds no copy on either host, gives Copilot's two commands with Copilot's own address on its second line. Its first line, Claude Code's, is as it was.
+- **A copy installed on Copilot before this release** came from `azamkhanuk/claude-plugins`, which goes on listing the plugin at the same release branch, so it keeps updating. To move it, run `copilot plugin uninstall context-central@azamkhanuk`, `copilot plugin marketplace remove azamkhanuk`, `copilot plugin marketplace add azamkhanuk/copilot-plugins` and `copilot plugin install context-central@azamkhanuk`, then give the new entry in `~/.copilot/settings.json` `"autoUpdate": true` again, since Copilot writes a marketplace it adds without it. Copilot 1.0.116 refuses to add the new address while the name `azamkhanuk` is registered from the old one, and refuses to remove the old one while the plugin is installed from it, so the four come in that order. `docs/install.md` says the same.
+
+For a map that already exists:
+
+- A repository whose `.github/copilot/settings.json` names `azamkhanuk` at `azamkhanuk/claude-plugins`, as onboard on Copilot wrote it from 0.22.0, goes on installing from there, since Copilot takes a repository's entry over the person's own. Print the settings again with `context-central init --print-settings` in a Copilot session and write them over that entry, which onboard does on a yes.
+- A launcher saved by an earlier release keeps its second line, `On Copilot the same two commands start with copilot.`. `wrapper --write` says that it differs from the one this release writes: delete it and run the command again to renew it.
+- Claude Code's settings files are as they were. Copilot reads them too in a folder it trusts, so where a folder's Claude Code settings name `azamkhanuk` and no Copilot settings sit beside them, Copilot there shows the address Claude Code's settings give.
+- Nothing else changes: no file of the map is rewritten, and no setting is new.
+
 ## 0.22.0 - 2026-11-28
 
 The plugin works on the GitHub Copilot command line as well, installed from the same marketplace and the same folder. Each host has a side of the plugin of its own over one shared core, and on Copilot the plugin follows Copilot's own ways. On Claude Code nothing a person does changes.

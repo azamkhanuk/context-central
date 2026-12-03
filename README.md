@@ -28,7 +28,7 @@ A release reaches you with `claude plugin update context-central@azamkhanuk`, or
 <summary><strong>GitHub Copilot CLI</strong></summary>
 
 ```sh
-copilot plugin marketplace add azamkhanuk/claude-plugins
+copilot plugin marketplace add azamkhanuk/copilot-plugins
 copilot plugin install context-central@azamkhanuk
 ```
 
@@ -37,7 +37,7 @@ The first command writes the marketplace into `~/.copilot/settings.json`. Give t
 ```json
 {
   "extraKnownMarketplaces": {
-    "azamkhanuk": { "source": { "source": "github", "repo": "azamkhanuk/claude-plugins" }, "autoUpdate": true }
+    "azamkhanuk": { "source": { "source": "github", "repo": "azamkhanuk/copilot-plugins" }, "autoUpdate": true }
   }
 }
 ```
@@ -115,7 +115,7 @@ There are no runtime dependencies. It is written in TypeScript, which Node runs 
 
 ### On the GitHub Copilot command line
 
-From 0.22.0 the plugin works on the Copilot command line too, installed from the same marketplace, and there it follows Copilot's own ways. Copilot loads a side of the plugin made for it, a manifest, a hooks file and agents of its own, beside the skills both hosts share. `/context-central:onboard` sets a map up Copilot's way there: `.github/copilot-instructions.md` as the hub, the plugin shared through `.github/copilot/settings.json`, and a tool allowed the way Copilot allows one.
+From 0.22.0 the plugin works on the Copilot command line too, and there it follows Copilot's own ways. From 0.23.0 it installs there from a marketplace of its own, `azamkhanuk/copilot-plugins`, which lists only what runs on Copilot. Copilot loads a side of the plugin made for it, a manifest, a hooks file and agents of its own, beside the skills both hosts share. `/context-central:onboard` sets a map up Copilot's way there: `.github/copilot-instructions.md` as the hub, the plugin shared through `.github/copilot/settings.json`, and a tool allowed the way Copilot allows one.
 
 Less has been shown there than on Claude Code. On Copilot 1.0.116 the install, an update by itself, both hooks, the command, the loading of a skill and all five agents were each run, the sessions against a stand-in model, and no skill has been run to its end there with any model: of the seven only `checkpoint` was loaded, and none with one of GitHub's models. [On the Copilot command line](docs/install.md#on-the-copilot-command-line) says what Copilot asks you to allow, what works only in a session with you in it, and what each run showed.
 

@@ -237,7 +237,7 @@ _Avoid_: score, gate, verified status
 **Try**: One run of a slice's checks, made once the slice's code is written, in which one comes back red. A slice has three, and after the third the build makes no further fix and stops as it does after the last review round. A run that only shows a new test failing is not one.
 _Avoid_: attempt, retry, loop
 
-**Author's marketplace**: The repository that lists the author's plugins and that a host installs the plugin from, `azamkhanuk/claude-plugins`, named `azamkhanuk`. The plugin's own repository is a marketplace too, for a clone, and that one is never called this.
+**Author's marketplace**: The list of the author's plugins, named `azamkhanuk`, that a host installs the plugin from, kept in a repository for each host: `azamkhanuk/claude-plugins` for Claude Code, and `azamkhanuk/copilot-plugins` for Copilot, which lists only what runs there. The plugin's own repository is a marketplace too, for a clone, and that one is never called this.
 _Avoid_: the store, the registry, the plugin's marketplace
 
 **Pin**: What a marketplace's entry names so that a host takes the plugin at a release and not at the head of `main`. In the author's marketplace it is the release branch.
