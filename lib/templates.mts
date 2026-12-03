@@ -8,7 +8,7 @@ export const BLOCK_START = '<!-- context-central:start -->'
 export const BLOCK_END = '<!-- context-central:end -->'
 
 export const PLUGIN = 'context-central'
-// The marketplace is its author's list of plugins, kept in a repository for each host, so its address is not the plugin's.
+// The marketplace is its author's list of plugins, so its address is not the plugin's.
 const MARKETPLACE = 'azamkhanuk'
 const MARKETPLACE_REPOS: Record<Host, string> = { 'claude-code': 'azamkhanuk/claude-plugins', copilot: 'azamkhanuk/copilot-plugins' }
 export const PLUGIN_ID = `${PLUGIN}@${MARKETPLACE}`

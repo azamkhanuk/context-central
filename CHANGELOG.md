@@ -12,7 +12,7 @@ On the GitHub Copilot command line the plugin installs from a marketplace of its
 
 For a map that already exists:
 
-- A repository whose `.github/copilot/settings.json` names `azamkhanuk` at `azamkhanuk/claude-plugins`, as onboard on Copilot wrote it from 0.22.0, goes on installing from there, since Copilot takes a repository's entry over the person's own. Print the settings again with `context-central init --print-settings` in a Copilot session and put the `azamkhanuk` entry it prints in place of the one in that file.
+- A repository whose `.github/copilot/settings.json` or `.github/copilot/settings.local.json` names `azamkhanuk` at `azamkhanuk/claude-plugins`, as onboard on Copilot wrote it from 0.22.0, goes on naming that address there, and Copilot takes the shared entry over the person's own. Print the settings again with `context-central init --print-settings` in a Copilot session and put the `azamkhanuk` entry it prints in place of the one in each of those files that has it.
 - A launcher saved by an earlier release keeps its second line, `On Copilot the same two commands start with copilot.`. `wrapper --write` says that it differs from the one this release writes: delete it and run the command again to renew it.
 - Nothing else changes: no file of the map is rewritten, and no setting is new.
 
