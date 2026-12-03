@@ -8,9 +8,9 @@ export const BLOCK_START = '<!-- context-central:start -->'
 export const BLOCK_END = '<!-- context-central:end -->'
 
 export const PLUGIN = 'context-central'
-// The marketplace is its author's list of plugins, in a repository of its own, so its address is not the plugin's.
+// The marketplace is its author's list of plugins, kept in a repository for each host, so its address is not the plugin's.
 const MARKETPLACE = 'azamkhanuk'
-const MARKETPLACE_REPO = 'azamkhanuk/claude-plugins'
+const MARKETPLACE_REPOS: Record<Host, string> = { 'claude-code': 'azamkhanuk/claude-plugins', copilot: 'azamkhanuk/copilot-plugins' }
 export const PLUGIN_ID = `${PLUGIN}@${MARKETPLACE}`
 
 const PARTS: Record<string, string | undefined> = {
@@ -208,7 +208,7 @@ export function gitattributesTemplate() {
 
 // Copilot takes a marketplace's auto-update from a person's own settings alone, and a rule that allows a command from no settings file.
 export function settingsTemplate(host: Host) {
-  const marketplace = { source: { source: 'github', repo: MARKETPLACE_REPO } }
+  const marketplace = { source: { source: 'github', repo: MARKETPLACE_REPOS[host] } }
   if (host === 'copilot') return { extraKnownMarketplaces: { [MARKETPLACE]: marketplace }, enabledPlugins: { [PLUGIN_ID]: true } }
   return {
     extraKnownMarketplaces: { [MARKETPLACE]: { ...marketplace, autoUpdate: true } },
@@ -255,7 +255,7 @@ exec node "$cli" "$@"
 
 const NO_NODE = `${PLUGIN}: node was not found on the PATH. Install Node 22.18 or later.`
 const NO_PLUGIN = [
-  `${PLUGIN}: the plugin was not found. Add its marketplace with claude plugin marketplace add ${MARKETPLACE_REPO}, then: claude plugin install ${PLUGIN}@${MARKETPLACE}`,
+  `${PLUGIN}: the plugin was not found. Add its marketplace with claude plugin marketplace add ${MARKETPLACE_REPOS['claude-code']}, then: claude plugin install ${PLUGIN}@${MARKETPLACE}`,
   `On Copilot the same two commands start with copilot. Or set CONTEXT_CENTRAL_CLI to the path of its bin/${PLUGIN} file.`,
 ]
 // One text for both launchers: sh wraps it in single quotes and cmd in double, so every string in it is in backticks and it holds no percent sign.

@@ -12,7 +12,7 @@ type Told = { host: string, title: string, steps: { heading: string, text: strin
 const ON_COPILOT = { COPILOT_AGENT_SESSION_ID: 's1' }
 const ON_CLAUDE_CODE = { CLAUDECODE: '1' }
 const SHARED_HEADINGS = ['Servers this session holds', 'Allowing a tool', 'Settings', "Settings a session at the map's root will not load"]
-const MARKETPLACES_REPOSITORY = 'azamkhanuk/claude-plugins'
+const MARKETPLACES = { claude: 'azamkhanuk/claude-plugins', copilot: 'azamkhanuk/copilot-plugins' }
 
 const home = () => tree(makeTree({ '.keep': '' }))
 const told = (env: Env) => JSON.parse(run(['host', '--json'], { env: { HOME: home(), ...env } }).stdout) as Told
@@ -44,26 +44,26 @@ test("on Claude Code the parts hold what the onboard skill held before it had a 
   assert.doesNotMatch(whole(ON_CLAUDE_CODE), /copilot|\.github/i)
 })
 
-test("on Copilot the parts are in Copilot's own terms: its settings files, its instructions file, its rule for a tool and its own commands, and they name Claude only in the address of the marketplace", () => {
+test("on Copilot the parts are in Copilot's own terms: its settings files, its instructions file, its rule for a tool, its own commands and its own marketplace, and they name Claude nowhere", () => {
   const text = whole(ON_COPILOT)
 
   assert.match(part(ON_COPILOT, 'Servers this session holds'), /^Run `copilot mcp list`, .* a server's tool is named `<server>-<tool>`/)
   assert.match(part(ON_COPILOT, 'The hub'), /the hub is `\.github\/copilot-instructions\.md`, the file Copilot's own `init` writes .* the hub is `\.context-central\/hub\.md`, which Copilot does not load/)
   assert.match(part(ON_COPILOT, 'Allowing a tool'), /^Copilot keeps no file of rules for a person to write, so write none\. .*`--allow-tool`, once for each rule: a server's tool is written `<server>\(<tool>\)`, and a command `shell\(<command>:\*\)`\. .*`shell\(context-central:\*\)`/)
   assert.match(part(ON_COPILOT, 'Settings'), /^Run `context-central init --print-settings` and show the JSON, .*`\.github\/copilot\/settings\.json` \(shared with everyone who uses the map\) or `\.github\/copilot\/settings\.local\.json` \(this machine only, which git shows unless it is told to leave it out\)/)
-  assert.match(part(ON_COPILOT, 'Settings'), /`copilot plugin marketplace add azamkhanuk\/claude-plugins` .* `copilot plugin install context-central@azamkhanuk`.*`~\/\.copilot\/settings\.json`, give the marketplace's entry `"autoUpdate": true`/)
+  assert.match(part(ON_COPILOT, 'Settings'), /`copilot plugin marketplace add azamkhanuk\/copilot-plugins` .* `copilot plugin install context-central@azamkhanuk`.*`~\/\.copilot\/settings\.json`, give the marketplace's entry `"autoUpdate": true`/)
   assert.match(part(ON_COPILOT, "Settings a session at the map's root will not load"), /`\.github\/copilot\/settings\.json`, `\.github\/copilot\/settings\.local\.json`, `\.mcp\.json` and `\.github\/mcp\.json`/)
-  assert.deepEqual([...text.matchAll(/claude/gi)].map(found => text.slice(found.index - 'azamkhanuk/'.length, found.index + 'claude-plugins'.length)).filter(around => around !== MARKETPLACES_REPOSITORY), [])
+  assert.doesNotMatch(text, /claude/i)
   assert.doesNotMatch(text, /mcp__|permissions\./)
 })
 
-test("each host's part on settings installs the plugin from the marketplace, under the name the printed settings give them", () => {
+test("each host's part on settings installs the plugin from that host's own marketplace, under the name the printed settings give them", () => {
   for (const [env, program] of [[ON_CLAUDE_CODE, 'claude'], [ON_COPILOT, 'copilot']] as const) {
     const { extraKnownMarketplaces, enabledPlugins } = printed(env)
     const [[marketplace, { source }]] = Object.entries(extraKnownMarketplaces)
     const [plugin] = Object.keys(enabledPlugins)
 
-    assert.equal(source.repo, MARKETPLACES_REPOSITORY)
+    assert.equal(source.repo, MARKETPLACES[program])
     assert.equal(part(env, 'Settings').includes(`\`${program} plugin marketplace add ${source.repo}\``), true, program)
     assert.equal(part(env, 'Settings').includes(`\`${program} plugin install ${plugin}\``), true, program)
     assert.equal(plugin.endsWith(`@${marketplace}`), true)

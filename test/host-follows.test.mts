@@ -45,9 +45,9 @@ test('the settings printed on Claude Code are the ones it has always printed, wi
   assert.deepEqual(settings({}), claudes)
 })
 
-test("the settings printed on Copilot name the marketplace and turn the plugin on, for a repository's Copilot settings, and hold no permission and no auto-update, which Copilot takes from neither", () => {
+test("the settings printed on Copilot name Copilot's own marketplace and turn the plugin on, for a repository's Copilot settings, and hold no permission and no auto-update, which Copilot takes from neither", () => {
   assert.deepEqual(settings(ON_COPILOT), {
-    extraKnownMarketplaces: { azamkhanuk: { source: { source: 'github', repo: 'azamkhanuk/claude-plugins' } } },
+    extraKnownMarketplaces: { azamkhanuk: { source: { source: 'github', repo: 'azamkhanuk/copilot-plugins' } } },
     enabledPlugins: { 'context-central@azamkhanuk': true },
   })
 })
