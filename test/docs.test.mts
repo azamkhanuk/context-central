@@ -33,7 +33,7 @@ const commandNames = () => readdirSync(COMMANDS).filter(name => name.endsWith('.
 const flagsOf = (name: string) => [...readFileSync(join(COMMANDS, `${name}.mts`), 'utf8').matchAll(/'?([a-z][a-z-]*)'?: \{ type: '(?:string|boolean)'/g)].map(([, flag]) => flag)
 const rowsFor = (name: string) => prose('docs/commands.md').split('\n').filter(line => line.startsWith(`| \`${name}`))
 
-test('the README and the install doc give the two commands the launcher gives, so the plugin installs from one marketplace', () => {
+test("the README and the install doc give the two commands for Claude Code that the launcher gives on its first line, so the plugin installs there from Claude Code's marketplace", () => {
   const add = 'claude plugin marketplace add azamkhanuk/claude-plugins'
   const install = 'claude plugin install context-central@azamkhanuk'
   const missing = ['README.md', 'docs/install.md'].flatMap(page => {
