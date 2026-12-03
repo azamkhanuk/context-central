@@ -256,7 +256,7 @@ exec node "$cli" "$@"
 const NO_NODE = `${PLUGIN}: node was not found on the PATH. Install Node 22.18 or later.`
 const NO_PLUGIN = [
   `${PLUGIN}: the plugin was not found. Add its marketplace with claude plugin marketplace add ${MARKETPLACE_REPOS['claude-code']}, then: claude plugin install ${PLUGIN}@${MARKETPLACE}`,
-  `On Copilot the same two commands start with copilot. Or set CONTEXT_CENTRAL_CLI to the path of its bin/${PLUGIN} file.`,
+  `On Copilot, add its marketplace with copilot plugin marketplace add ${MARKETPLACE_REPOS.copilot}, then: copilot plugin install ${PLUGIN}@${MARKETPLACE}. Or set CONTEXT_CENTRAL_CLI to the path of its bin/${PLUGIN} file.`,
 ]
 // One text for both launchers: sh wraps it in single quotes and cmd in double, so every string in it is in backticks and it holds no percent sign.
 const CHOOSE_INSTALL = [

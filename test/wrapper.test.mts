@@ -400,7 +400,7 @@ test("a record of the other host's that is not JSON, lists nothing, or lists a c
   }
 })
 
-test('with nothing installed on either host the launcher says in two lines how to install on each, or to name the bin script', () => {
+test('with nothing installed on either host the launcher says in two lines how to install on each from its own marketplace, or to name the bin script', () => {
   const root = machine()
 
   const result = launch(root, ['index'], {})
@@ -410,7 +410,7 @@ test('with nothing installed on either host the launcher says in two lines how t
     stdout: '',
     stderr:
       'context-central: the plugin was not found. Add its marketplace with claude plugin marketplace add azamkhanuk/claude-plugins, then: claude plugin install context-central@azamkhanuk\n' +
-      'On Copilot the same two commands start with copilot. Or set CONTEXT_CENTRAL_CLI to the path of its bin/context-central file.\n',
+      'On Copilot, add its marketplace with copilot plugin marketplace add azamkhanuk/copilot-plugins, then: copilot plugin install context-central@azamkhanuk. Or set CONTEXT_CENTRAL_CLI to the path of its bin/context-central file.\n',
   })
 })
 
@@ -494,7 +494,7 @@ const CMD = onlyOnWindows('only Windows has cmd and PowerShell to run the cmd la
 const SYSTEM32 = join(process.env.SystemRoot ?? '', 'System32')
 const NOT_FOUND =
   'context-central: the plugin was not found. Add its marketplace with claude plugin marketplace add azamkhanuk/claude-plugins, then: claude plugin install context-central@azamkhanuk\r\n' +
-  'On Copilot the same two commands start with copilot. Or set CONTEXT_CENTRAL_CLI to the path of its bin/context-central file.\r\n'
+  'On Copilot, add its marketplace with copilot plugin marketplace add azamkhanuk/copilot-plugins, then: copilot plugin install context-central@azamkhanuk. Or set CONTEXT_CENTRAL_CLI to the path of its bin/context-central file.\r\n'
 
 function cmdMachine() {
   const root = machine()

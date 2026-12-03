@@ -59,7 +59,7 @@ test("the README and the install doc give the same two commands for Copilot, and
 
   assert.deepEqual(missing, [])
   assert.deepEqual(extraKnownMarketplaces, { azamkhanuk: { source: { source: 'github', repo: 'azamkhanuk/claude-plugins' }, autoUpdate: true } })
-  assert.ok(run(['wrapper']).stdout.includes('On Copilot the same two commands start with copilot.'))
+  assert.ok(run(['wrapper']).stdout.includes('On Copilot, add its marketplace with copilot plugin marketplace add azamkhanuk/copilot-plugins, then: copilot plugin install context-central@azamkhanuk.'))
 })
 
 test('the commands doc has a row for every command, for help and for --version, naming every flag each command takes', () => {
