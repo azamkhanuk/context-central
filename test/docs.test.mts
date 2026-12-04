@@ -33,7 +33,7 @@ const commandNames = () => readdirSync(COMMANDS).filter(name => name.endsWith('.
 const flagsOf = (name: string) => [...readFileSync(join(COMMANDS, `${name}.mts`), 'utf8').matchAll(/'?([a-z][a-z-]*)'?: \{ type: '(?:string|boolean)'/g)].map(([, flag]) => flag)
 const rowsFor = (name: string) => prose('docs/commands.md').split('\n').filter(line => line.startsWith(`| \`${name}`))
 
-test('the README and the install doc give the two commands the launcher gives, so the plugin installs from one marketplace', () => {
+test("the README and the install doc give the two commands for Claude Code that the launcher gives on its first line, so the plugin installs there from Claude Code's marketplace", () => {
   const add = 'claude plugin marketplace add azamkhanuk/claude-plugins'
   const install = 'claude plugin install context-central@azamkhanuk'
   const missing = ['README.md', 'docs/install.md'].flatMap(page => {
@@ -45,21 +45,21 @@ test('the README and the install doc give the two commands the launcher gives, s
   assert.ok(run(['wrapper']).stdout.includes(`${add}, then: ${install}`))
 })
 
-test("the README and the install doc give the same two commands for Copilot, and the entry for a person's own settings that names the marketplace the launcher names", () => {
+test("the README and the install doc give the same two commands for Copilot, and the entry for a person's own settings that names Copilot's own marketplace, as the settings printed on Copilot and the launcher name it", () => {
   const lines = [
-    'copilot plugin marketplace add azamkhanuk/claude-plugins',
+    'copilot plugin marketplace add azamkhanuk/copilot-plugins',
     'copilot plugin install context-central@azamkhanuk',
-    '    "azamkhanuk": { "source": { "source": "github", "repo": "azamkhanuk/claude-plugins" }, "autoUpdate": true }',
+    '    "azamkhanuk": { "source": { "source": "github", "repo": "azamkhanuk/copilot-plugins" }, "autoUpdate": true }',
   ]
   const missing = ['README.md', 'docs/install.md'].flatMap(page => {
     const written = readFileSync(join(REPO, page), 'utf8').split(/\r?\n/)
     return lines.filter(line => !written.includes(line)).map(line => `${page}: ${line}`)
   })
-  const { extraKnownMarketplaces } = JSON.parse(run(['init', '--print-settings']).stdout) as { extraKnownMarketplaces: unknown }
+  const { extraKnownMarketplaces } = JSON.parse(run(['init', '--print-settings'], { env: { COPILOT_AGENT_SESSION_ID: 's1' } }).stdout) as { extraKnownMarketplaces: unknown }
 
   assert.deepEqual(missing, [])
-  assert.deepEqual(extraKnownMarketplaces, { azamkhanuk: { source: { source: 'github', repo: 'azamkhanuk/claude-plugins' }, autoUpdate: true } })
-  assert.ok(run(['wrapper']).stdout.includes('On Copilot the same two commands start with copilot.'))
+  assert.deepEqual(extraKnownMarketplaces, { azamkhanuk: { source: { source: 'github', repo: 'azamkhanuk/copilot-plugins' } } })
+  assert.ok(run(['wrapper']).stdout.includes('On Copilot, add its marketplace with copilot plugin marketplace add azamkhanuk/copilot-plugins, then: copilot plugin install context-central@azamkhanuk.'))
 })
 
 test('the commands doc has a row for every command, for help and for --version, naming every flag each command takes', () => {
