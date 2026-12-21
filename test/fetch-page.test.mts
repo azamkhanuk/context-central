@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import { chmodSync, existsSync, readdirSync, readFileSync } from 'node:fs'
+import { chmodSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { test } from 'node:test'
-import { NEEDS_STAND_IN, acme, disposable, makeTree, run } from './helpers.mts'
+import { EXE_NAMES, NEEDS_STAND_IN, acme, disposable, makeTree, notOnWindows, run } from './helpers.mts'
 import type { Env, TreeFiles } from './helpers.mts'
 
 const tree = disposable()
@@ -16,6 +16,10 @@ key=$(printf '%s' "$last" | tr -c 'A-Za-z0-9' '_')
 if [ -f "$here/$key.fail" ]; then
   cat "$here/$key.fail" >&2
   exit "$(cat "$here/$key.exit")"
+fi
+if [ -f "$here/$key.raw" ]; then
+  cat "$here/$key.raw"
+  exit 0
 fi
 if [ ! -f "$here/$key.body" ]; then
   echo "stub curl: no page for $last" >&2
@@ -250,4 +254,169 @@ test('a refused address starts nothing and saves nothing', NEEDS_STAND_IN, () =>
   }
   assert.equal(existsSync(join(curl, 'args')), false)
   assert.equal(existsSync(join(root, 'research/gateway-limits/sources')), false)
+})
+
+const OVER = 'https://docs.acme.example/guide/limits/overview'
+const NAMED = 'research/gateway-limits/sources/01-2026-01-15-page-docs.acme.example-guide-limits-full-text.md'
+const forResearch = (curl: string, address = LIMITS) => page(withResearch(), curl, [address, '--research', 'gateway-limits'])
+const with1 = (file: string, content: string | Buffer, curl = web()) => (writeFileSync(join(curl, `${keyOf(LIMITS)}.${file}`), content), curl)
+const lastWords = (curl: string) => starts(curl).map(start => start.at(-1))
+
+test('a machine without curl is told so, and nothing is saved', () => {
+  const root = withResearch()
+
+  const result = run(['fetch', 'page', LIMITS, '--research', 'gateway-limits'], { cwd: root, env: { PATH: tree(makeTree({})) } })
+
+  assert.deepEqual(result, saying('a page is not read here: curl is not on PATH'))
+  assert.equal(existsSync(join(root, 'research/gateway-limits/sources')), false)
+})
+
+test('a curl that is there only as a .cmd file is said to be one the plugin cannot start', EXE_NAMES, () => {
+  const result = run(['fetch', 'page', LIMITS, '--check'], { cwd: withResearch(), env: { PATH: tree(makeTree({ 'curl.cmd': '@echo off\r\n' })) } })
+
+  assert.deepEqual(result, saying('a page is not read here: curl is a .cmd or .bat file, which the plugin cannot start'))
+})
+
+test('a curl that the system will not start is told with what the system said', notOnWindows('a file is started or not by its mode, which Windows does not keep'), () => {
+  const result = run(['fetch', 'page', LIMITS, '--check'], { cwd: withResearch(), env: { PATH: tree(makeTree({ curl: '#!/bin/sh\n' })) } })
+
+  assert.deepEqual(result, saying('curl failed: spawnSync curl EACCES'))
+})
+
+test('a curl that fails is told by the first line it wrote, or by its exit where it wrote none, and nothing is saved', NEEDS_STAND_IN, () => {
+  const root = withResearch()
+  const unknown = with1('exit', '6', with1('fail', 'curl: (6) Could not resolve host: docs.acme.example\nTry again later.\n'))
+  const silent = with1('exit', '28', with1('fail', ''))
+
+  assert.deepEqual(page(root, unknown, [LIMITS, '--research', 'gateway-limits']), saying('curl failed: curl: (6) Could not resolve host: docs.acme.example'))
+  assert.deepEqual(page(root, silent, [LIMITS, '--research', 'gateway-limits']), saying('curl failed: exit 28'))
+  assert.equal(existsSync(join(root, 'research/gateway-limits/sources')), false)
+})
+
+test('an answer that does not end in the three lines curl was asked for is told as one that could not be read', NEEDS_STAND_IN, () => {
+  for (const raw of ['', 'only a page', 'a page\n200\ntext/plain', 'two lines\nand no more\n', 'a page\n200\ntext/plain\n\nand more']) {
+    assert.deepEqual(forResearch(with1('raw', raw)), saying('curl failed: its answer could not be read'), JSON.stringify(raw))
+  }
+})
+
+test('a site that answers with anything but the page is told by its status, and nothing is saved', NEEDS_STAND_IN, () => {
+  for (const status of ['404', '403', '500', '204', '301']) {
+    assert.deepEqual(forResearch(web({ [LIMITS]: { status, body: 'Not here.\n' } })), saying(`the site answered ${status} for docs.acme.example/guide/limits`), status)
+  }
+})
+
+test('a move to another host is said with the new address, and is not followed', NEEDS_STAND_IN, () => {
+  const root = withResearch()
+  const curl = web({ [LIMITS]: { status: '301', moved: 'https://www.acme.example/guide/limits' }, 'https://www.acme.example/guide/limits': { body: BODY } })
+
+  const result = page(root, curl, [LIMITS, '--research', 'gateway-limits'])
+
+  assert.deepEqual(result, saying('the page at docs.acme.example/guide/limits has moved to another host: https://www.acme.example/guide/limits. Nothing is saved'))
+  assert.deepEqual(lastWords(curl), [LIMITS])
+  assert.equal(existsSync(join(root, 'research/gateway-limits/sources')), false)
+})
+
+test('a move within the host is followed, and the page is saved under the address it came from', NEEDS_STAND_IN, () => {
+  const root = withResearch()
+  const curl = web({ [LIMITS]: { status: '302', moved: OVER }, [OVER]: { body: BODY } })
+
+  const result = page(root, curl, [LIMITS, '--research', 'gateway-limits'])
+
+  assert.equal(result.stdout, 'Page docs.acme.example/guide/limits/overview: text/markdown, 7 lines\nsaved: research/gateway-limits/sources/01-2026-01-15-page-docs.acme.example-guide-limits-overview-full-text.md (256 B)\n')
+  assert.deepEqual(lastWords(curl), [LIMITS, OVER])
+  assert.equal(read(root, 'research/gateway-limits/sources/01-2026-01-15-page-docs.acme.example-guide-limits-overview-full-text.md').split('\n')[2], `- Address: ${OVER}`)
+})
+
+test('each status that names a move is followed within the host', NEEDS_STAND_IN, () => {
+  for (const status of ['301', '302', '303', '307', '308']) {
+    assert.equal(forResearch(web({ [LIMITS]: { status, moved: OVER }, [OVER]: { body: BODY } })).code, 0, status)
+  }
+})
+
+test('a page that moves three times within its host is kept, and one that moves a fourth time is not, and is asked for no fifth time', NEEDS_STAND_IN, () => {
+  const at = (n: number) => `https://docs.acme.example/guide/${n}`
+  const thrice = web({ [LIMITS]: { status: '301', moved: at(1) }, [at(1)]: { status: '301', moved: at(2) }, [at(2)]: { status: '301', moved: at(3) }, [at(3)]: { body: BODY } })
+  const fourTimes = web({ [LIMITS]: { status: '301', moved: at(1) }, [at(1)]: { status: '301', moved: at(2) }, [at(2)]: { status: '301', moved: at(3) }, [at(3)]: { status: '301', moved: at(4) }, [at(4)]: { body: BODY } })
+
+  assert.equal(forResearch(thrice).stdout.split('\n')[0], 'Page docs.acme.example/guide/3: text/markdown, 7 lines')
+  assert.deepEqual(forResearch(fourTimes), saying('the page at docs.acme.example/guide/limits moved more than 3 times'))
+  assert.deepEqual(lastWords(fourTimes), [LIMITS, at(1), at(2), at(3)])
+})
+
+test('a move to an address fetch page does not read is said and not followed', NEEDS_STAND_IN, () => {
+  for (const moved of ['http://docs.acme.example/guide/limits', 'https://127.0.0.1/guide', 'https://localhost/guide', 'https://dev@docs.acme.example/guide']) {
+    const curl = web({ [LIMITS]: { status: '301', moved } })
+
+    assert.deepEqual(forResearch(curl), saying(`the page at docs.acme.example/guide/limits has moved to "${moved}", which fetch page does not read`), moved)
+    assert.deepEqual(lastWords(curl), [LIMITS])
+  }
+  const far = `http://docs.acme.example/${'guide/'.repeat(40)}`
+
+  assert.deepEqual(forResearch(web({ [LIMITS]: { status: '301', moved: far } })), saying('the page at docs.acme.example/guide/limits has moved to "http://docs.acme.example/guide/guide/guide/guide/guide/guide/guide/guide/guide/g", which fetch page does not read'))
+})
+
+test('an address that ends in a slash is named without it, and one with no path by its host alone', NEEDS_STAND_IN, () => {
+  const folder = 'https://docs.acme.example/guide/'
+  const top = 'https://docs.acme.example/'
+  const curl = web({ [folder]: { body: BODY }, [top]: { body: BODY } })
+
+  assert.equal(page(withResearch(), curl, [folder, '--check']).stdout, 'ok: page docs.acme.example/guide read (89 B, text/markdown)\n')
+  assert.equal(page(withResearch(), curl, ['https://docs.acme.example', '--check']).stdout, 'ok: page docs.acme.example read (89 B, text/markdown)\n')
+  assert.deepEqual(lastWords(curl), [folder, top])
+})
+
+test('what is not text by its kind is not saved', NEEDS_STAND_IN, () => {
+  for (const kind of ['application/pdf', 'image/png', 'application/octet-stream']) {
+    assert.deepEqual(forResearch(web({ [LIMITS]: { kind, body: BODY } })), saying(`the page at docs.acme.example/guide/limits is ${kind}, which is not text`), kind)
+  }
+})
+
+test('HTML, JSON and XML are text and are kept, under whatever capitals the site writes their kind in', NEEDS_STAND_IN, () => {
+  for (const kind of ['text/html; charset=UTF-8', 'Application/JSON', 'application/xml', 'application/atom+xml', 'application/ld+json; charset="utf-8"', 'text/plain; charset=US-ASCII']) {
+    assert.equal(forResearch(web({ [LIMITS]: { kind, body: BODY } })).code, 0, kind)
+  }
+})
+
+test('a page in a character set that is neither UTF-8 nor ASCII is not saved', NEEDS_STAND_IN, () => {
+  assert.deepEqual(forResearch(web({ [LIMITS]: { kind: 'text/html; charset=ISO-8859-1', body: BODY } })), saying('the page at docs.acme.example/guide/limits is in iso-8859-1, and fetch page keeps UTF-8 alone'))
+})
+
+test('bytes that are not UTF-8, or that hold a NUL, are not saved, whatever kind the site names', NEEDS_STAND_IN, () => {
+  assert.deepEqual(forResearch(with1('body', Buffer.from([0x4c, 0x69, 0xff, 0xfe, 0x6d]))), saying('the page at docs.acme.example/guide/limits is not UTF-8 text'))
+  assert.deepEqual(forResearch(with1('body', 'Each shop\u0000gets 60 calls.\n')), saying('the page at docs.acme.example/guide/limits is not UTF-8 text'))
+})
+
+test('an empty page, or one of white space alone, is not saved', NEEDS_STAND_IN, () => {
+  for (const body of ['', ' \n\n\t\n']) {
+    assert.deepEqual(forResearch(web({ [LIMITS]: { body } })), saying('the site gave an empty page for docs.acme.example/guide/limits'), JSON.stringify(body))
+  }
+})
+
+test('a page of exactly 1 MB is kept, and one byte more is not, nor is one far past it', NEEDS_STAND_IN, () => {
+  const most = 1024 * 1024
+
+  assert.equal(forResearch(web({ [LIMITS]: { body: 'a'.repeat(most) } })).code, 0)
+  assert.deepEqual(forResearch(web({ [LIMITS]: { body: 'a'.repeat(most + 1) } })), saying('the page at docs.acme.example/guide/limits is larger than 1 MB, which is the most fetch page keeps'))
+  assert.deepEqual(forResearch(web({ [LIMITS]: { body: 'a'.repeat(3 * most) } })), saying('the page at docs.acme.example/guide/limits is larger than 1 MB, which is the most fetch page keeps'))
+})
+
+test('a kind longer than a hundred characters is cut, and a control character in it is dropped, before it is written', NEEDS_STAND_IN, () => {
+  const root = withResearch()
+
+  page(root, web({ [LIMITS]: { kind: `text/plain; note=${'x'.repeat(150)}`, body: BODY } }), [LIMITS, '--research', 'gateway-limits'])
+  page(root, web({ [LIMITS]: { kind: 'text/pl\u0007ain', body: BODY } }), [LIMITS, '--research', 'gateway-limits'])
+
+  assert.equal(read(root, NAMED).split('\n')[3], `- Kind: text/plain; note=${'x'.repeat(83)}`)
+  assert.equal(read(root, NAMED.replace('/01-', '/02-')).split('\n')[3], '- Kind: text/plain')
+})
+
+test('nothing of a page that is not kept reaches the map, and a check of one saves nothing either', NEEDS_STAND_IN, () => {
+  const root = withResearch()
+
+  page(root, web({ [LIMITS]: { kind: 'application/pdf', body: BODY } }), [LIMITS, '--research', 'gateway-limits'])
+  page(root, web({ [LIMITS]: { status: '404', body: BODY } }), [LIMITS, '--item', 'PROJ-12'])
+  page(root, web({ [LIMITS]: { body: '' } }), [LIMITS, '--check'])
+
+  assert.equal(existsSync(join(root, 'research/gateway-limits/sources')), false)
+  assert.deepEqual(sources(root, 'work/PROJ-12'), ['01-2026-01-09-PROJ-12-full-text.md'])
 })
