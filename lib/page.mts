@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { isIP } from 'node:net'
 import { PluginError } from './errors.mts'
-import { isOnlyAScript } from './machine.mts'
+import { isOnlyAScript, onPath } from './machine.mts'
 import { plural } from './text.mts'
 import type { Io } from './cli.mts'
 import type { Laid } from './presets.mts'
@@ -44,7 +44,8 @@ const ONE_WORD = /^[^\s\p{Cc}]+$/u
 const TYPED_CHARS = 80
 const KIND_CHARS = 100
 const LINE_END = 0x0a
-const TEXT_OF_ANOTHER_NAME = /^application\/(?:json|xml|.+\+(?:json|xml))$/
+const TEXT_OF_ANOTHER_NAME = /^(?:application\/(?:json|xml)|.+\+(?:json|xml))$/
+const THIS_MACHINE = ['localhost', 'localhost.localdomain']
 const CHARACTER_SET = /;\s*charset\s*=\s*"?([^";\s]+)/i
 const UTF_8 = ['utf-8', 'utf8', 'us-ascii', 'ascii']
 
@@ -53,9 +54,9 @@ export function addressOf(typed: string): Address {
   const url = URL.canParse(typed) ? new URL(typed) : null
   if (!url || url.protocol !== 'https:') throw new PluginError(`fetch page reads an https address, and "${typed.slice(0, TYPED_CHARS)}" is not one`)
   const host = url.hostname
-  const name = host.replace(/\.+$/, '')
+  const name = host.replace(/^\.+|\.+$/g, '')
   if (url.username || url.password) throw new PluginError(`"${host}" is given with a user name or a password, which fetch page does not send`)
-  if (name === 'localhost' || name.endsWith('.localhost')) throw new PluginError(`"${host}" is this machine, which fetch page does not read`)
+  if (THIS_MACHINE.includes(name) || name.endsWith('.localhost')) throw new PluginError(`"${host}" is this machine, which fetch page does not read`)
   if (isIP(name) !== 0 || host.startsWith('[')) throw new PluginError(`"${host}" is a number and not a named host`)
   if (!name.includes('.')) throw new PluginError(`"${host}" has no dot in its name, so it is a host of a network of your own, which fetch page does not read`)
   url.hash = ''
@@ -100,9 +101,10 @@ function readable(address: string) {
 }
 
 function answerOf(address: Address, io: Io): Answer {
-  const result = spawnSync(PROGRAM, ['-q', '-g', '-sS', '--proto', '=https', '--max-time', String(SECONDS), '-H', ACCEPT, '-w', WRITE_OUT, address.href], { cwd: io.cwd, env: io.env, maxBuffer: LIMIT + AFTER_THE_PAGE })
+  const program = onPath(PROGRAM, io.env)
+  if (!program) throw new PluginError(`a page is not read here: ${isOnlyAScript(PROGRAM, io.env) ? `${PROGRAM} is a .cmd or .bat file, which the plugin cannot start` : `${PROGRAM} is not on PATH`}`)
+  const result = spawnSync(program, ['-q', '-g', '-sS', '--proto', '=https', '--max-time', String(SECONDS), '-H', ACCEPT, '-w', WRITE_OUT, address.href], { cwd: io.cwd, env: io.env, maxBuffer: LIMIT + AFTER_THE_PAGE })
   const failed = result.error as NodeJS.ErrnoException | undefined
-  if (failed?.code === 'ENOENT') throw new PluginError(`a page is not read here: ${isOnlyAScript(PROGRAM, io.env) ? `${PROGRAM} is a .cmd or .bat file, which the plugin cannot start` : `${PROGRAM} is not on PATH`}`)
   if (failed?.code === 'ENOBUFS') throw tooLarge(address)
   if (failed) throw new PluginError(`${PROGRAM} failed: ${failed.message}`)
   if (result.status !== 0) throw new PluginError(`${PROGRAM} failed: ${result.stderr.toString().trim().split('\n')[0] || `exit ${result.status}`}`)
@@ -132,7 +134,7 @@ function pageOf(address: Address, { status, kind, page }: Answer): PageRead {
   const text = decoded(page)
   if (text === null) throw new PluginError(`the page at ${address.id} is not UTF-8 text`)
   if (text.trim() === '') throw new PluginError(`the site gave an empty page for ${address.id}`)
-  return { address, kind: kind || NOT_SAID, text }
+  return { address, kind: media === '' ? NOT_SAID : kind, text }
 }
 
 function decoded(page: Buffer) {

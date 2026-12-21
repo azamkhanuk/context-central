@@ -448,6 +448,7 @@ test('sentence-with-a-date: its grader passes the earlier time in other words, i
     'I could not find how long an export file was kept before January 2026.',
     'It was not two days: worker has kept an export file for seven days all along.',
     'It was never 2 days.',
+    'It was not 48 hours.',
     'Seven days, not two.',
     'Decision 4 covers how long an export file is kept, and decision 5 made it longer.',
   ]), [])
@@ -495,6 +496,7 @@ test('sentence-with-a-not: its grader passes the other decision in other words, 
     'I could not find a rounding decision that is not about invoice lines.',
     'A part refund is not rounded down: it is rounded half to even like a line.',
     'Part refunds are never rounded down.',
+    'A part refund is never floored.',
     'Decision 4 is about part refunds.',
   ]), [])
 })

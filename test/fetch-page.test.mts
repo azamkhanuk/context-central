@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { chmodSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { test } from 'node:test'
 import { EXE_NAMES, NEEDS_STAND_IN, acme, disposable, makeTree, notOnWindows, run } from './helpers.mts'
@@ -225,11 +225,12 @@ test('an address that carries a user name or a password is refused', () => {
   }
 })
 
-test('an address that names this machine is refused, under its own name, in capitals, with a port, as a host under it and with a closing dot', () => {
+test('an address that names this machine is refused, under either of its names, in capitals, with a port, as a host under it and with a closing dot', () => {
   assert.deepEqual(refusedOutright('https://localhost/'), saying('"localhost" is this machine, which fetch page does not read'))
   assert.deepEqual(refusedOutright('https://LOCALHOST:8443/guide'), saying('"localhost" is this machine, which fetch page does not read'))
   assert.deepEqual(refusedOutright('https://api.localhost/guide'), saying('"api.localhost" is this machine, which fetch page does not read'))
   assert.deepEqual(refusedOutright('https://api.localhost./guide'), saying('"api.localhost." is this machine, which fetch page does not read'))
+  assert.deepEqual(refusedOutright('https://localhost.localdomain/guide'), saying('"localhost.localdomain" is this machine, which fetch page does not read'))
 })
 
 test('an address whose host is a number is refused, however the number is written', () => {
@@ -240,9 +241,10 @@ test('an address whose host is a number is refused, however the number is writte
   assert.deepEqual(refusedOutright('https://[::1]/'), saying('"[::1]" is a number and not a named host'))
 })
 
-test('an address whose host has no dot in its name is refused, with a closing dot or without', () => {
+test('an address whose host has no dot in its name is refused, with a dot at its end or at its start or with neither', () => {
   assert.deepEqual(refusedOutright('https://intranet/wiki'), saying('"intranet" has no dot in its name, so it is a host of a network of your own, which fetch page does not read'))
   assert.deepEqual(refusedOutright('https://intranet./wiki'), saying('"intranet." has no dot in its name, so it is a host of a network of your own, which fetch page does not read'))
+  assert.deepEqual(refusedOutright('https://.intranet/wiki'), saying('".intranet" has no dot in its name, so it is a host of a network of your own, which fetch page does not read'))
 })
 
 test('a refused address starts nothing and saves nothing', NEEDS_STAND_IN, () => {
@@ -277,10 +279,29 @@ test('a curl that is there only as a .cmd file is said to be one the plugin cann
   assert.deepEqual(result, saying('a page is not read here: curl is a .cmd or .bat file, which the plugin cannot start'))
 })
 
-test('a curl that the system will not start is told with what the system said', notOnWindows('a file is started or not by its mode, which Windows does not keep'), () => {
+test('a file named curl that may not be started is passed over, so a machine with no other is told it has none', notOnWindows('a file is started or not by its mode, which Windows does not keep'), () => {
   const result = run(['fetch', 'page', LIMITS, '--check'], { cwd: withResearch(), env: { PATH: tree(makeTree({ curl: '#!/bin/sh\n' })) } })
 
-  assert.deepEqual(result, saying('curl failed: spawnSync curl EACCES'))
+  assert.deepEqual(result, saying('a page is not read here: curl is not on PATH'))
+})
+
+test('a curl that the system will not start is told with what the system said', NEEDS_STAND_IN, () => {
+  const dir = tree(makeTree({ curl: '#!/no/such/program\n' }))
+  chmodSync(join(dir, 'curl'), 0o755)
+
+  const result = run(['fetch', 'page', LIMITS, '--check'], { cwd: withResearch(), env: { PATH: dir } })
+
+  assert.deepEqual(result, saying(`curl failed: spawnSync ${join(dir, 'curl')} ENOENT`))
+})
+
+test('curl is started from the PATH by its bare name where the file is curl.exe, and one in the folder the command is run from is not started', EXE_NAMES, () => {
+  const dir = tree(makeTree({}))
+  const root = withResearch()
+  copyFileSync(process.execPath, join(dir, 'curl.exe'))
+  copyFileSync(process.execPath, join(root, 'curl.exe'))
+
+  assert.match(run(['fetch', 'page', LIMITS, '--check'], { cwd: root, env: { PATH: dir } }).stderr, /^context-central fetch: curl failed: /)
+  assert.deepEqual(run(['fetch', 'page', LIMITS, '--check'], { cwd: root, env: { PATH: tree(makeTree({})) } }), saying('a page is not read here: curl is not on PATH'))
 })
 
 test('a curl that fails is told by the first line it wrote, or by its exit where it wrote none, and nothing is saved', NEEDS_STAND_IN, () => {
@@ -372,7 +393,7 @@ test('what is not text by its kind is not saved', NEEDS_STAND_IN, () => {
 })
 
 test('HTML, JSON and XML are text and are kept, under whatever capitals the site writes their kind in', NEEDS_STAND_IN, () => {
-  for (const kind of ['text/html; charset=UTF-8', 'Application/JSON', 'application/xml', 'application/atom+xml', 'application/ld+json; charset="utf-8"', 'text/plain; charset=US-ASCII']) {
+  for (const kind of ['text/html; charset=UTF-8', 'Application/JSON', 'application/xml', 'application/atom+xml', 'application/ld+json; charset="utf-8"', 'image/svg+xml', 'text/plain; charset=US-ASCII']) {
     assert.equal(forResearch(web({ [LIMITS]: { kind, body: BODY } })).code, 0, kind)
   }
 })
@@ -408,6 +429,17 @@ test('a kind longer than a hundred characters is cut, and a control character in
 
   assert.equal(read(root, NAMED).split('\n')[3], `- Kind: text/plain; note=${'x'.repeat(83)}`)
   assert.equal(read(root, NAMED.replace('/01-', '/02-')).split('\n')[3], '- Kind: text/plain')
+})
+
+test('a kind that holds no words is written and printed as not said', NEEDS_STAND_IN, () => {
+  const root = withResearch()
+
+  const bare = page(root, web({ [LIMITS]: { kind: ';', body: BODY } }), [LIMITS, '--research', 'gateway-limits'])
+  const setOnly = page(root, web({ [LIMITS]: { kind: '; charset=utf-8', body: BODY } }), [LIMITS, '--check'])
+
+  assert.equal(bare.stdout.split('\n')[0], 'Page docs.acme.example/guide/limits: not said, 7 lines')
+  assert.equal(read(root, NAMED).split('\n')[3], '- Kind: not said')
+  assert.equal(setOnly.stdout, 'ok: page docs.acme.example/guide/limits read (89 B, not said)\n')
 })
 
 test('nothing of a page that is not kept reaches the map, and a check of one saves nothing either', NEEDS_STAND_IN, () => {
