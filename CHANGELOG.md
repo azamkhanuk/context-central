@@ -2,6 +2,28 @@
 
 Each release of context-central, newest first. The version is the one in `.claude-plugin/plugin.json`, which `plugin.json` at the root carries too from 0.22.0. An installed copy stays on its release until `claude plugin update` finds a newer one under the id it was installed as, `context-central@azamkhanuk` or, for a copy installed before 0.14.0, `context-central@context-central`, or until auto-update does where that is on.
 
+## 0.24.0 - 2026-12-21
+
+Research keeps a page of the web before a fact rests on it. `fetch` takes a third word, `fetch page`, which reads one page at its address and saves what the site gave as a numbered source, and the research skill has it run before a fact from the web is written. The eval suite gains two cases that ask a whole sentence, and `lint` reads a line of any file as a source.
+
+- **`fetch page '<address>' --item <item>`** reads one `https` page of a named host, by starting the machine's own `curl` for one read, and saves what came under the item's `sources/`, beneath a short head of its address, its kind and the day. `--research <name>` saves into a research that has no item, and `--check` reads the page and saves nothing. It asks the site for Markdown or plain text before HTML, and converts nothing.
+- **What it refuses**, each in one line, with exit 1 and nothing saved: an address that is not `https`, that carries a user name or a password, or that names this machine, a number or a host with no dot; a move to another host, whose new address it prints at the end of the line; a fourth move within a host; what is not text or not UTF-8; an empty page; a page past 1 MB; a site that answers with anything but the page; and a `curl` that is not there or fails.
+- **Research.** The web reader goes on finding pages and saying what each seems to say, and what it returns is now a lead. A page that a fact is to rest on is saved with `fetch page` in the same round and read from its saved file, and the fact names that file. A fact that rests on the web reader alone is marked `inferred`, with a `From` line that says so. A page that a connection's sweep returned goes to the fetcher, through that connection.
+- **A search of the web as a connection.** `docs/connections.md` says how an estate records a service that searches the web as a connection like any other. The plugin names no such service and needs none, and no research has been run with one.
+- **The eval suite** has two more cases in `reading`, `sentence-with-a-date` and `sentence-with-a-not`, each a prompt of one whole sentence with a condition that the resolver's match by words drops. One full run of `reading` showed no difference in either, and `docs/evals.md` has the figures. The resolver is not changed.
+- **`lint`** takes a path with a folder in it and a line number as the source of a claim, whatever the file's name ends in. Before, a line of a file with no extension, such as `bin/context-central:6`, was taken for no source.
+- **What the plugin runs.** `fetch page` starts `curl`, for a read alone, and only when a session or a person types it. The plugin itself still opens no network connection. `docs/what-it-runs.md` and the README say what the request carries, and `docs/limits.md` what `fetch page` does not read.
+
+What was shown: on macOS `fetch page` was run against the real web, and once through `node` on the Copilot command line 1.0.129. On Linux its tests run against a stand-in for `curl`, and on Windows, where that stand-in cannot start, only the refusals that start nothing are tested. Research was run three times with nobody there on Claude Code 2.1.353, against a stand-in for `curl`: each run saved the page before its fact was written, and marked the fact of a page that could not be saved as `inferred`. The tests of 0.23.0, run against this release's code, fail only where the usage line of `fetch` names the page, where the line `lint` prints for a research that links out of its folder ends in other words, and where the research skill's own example now holds a saved page.
+
+For a map that already exists:
+
+- `lint` warns of fewer claims: one whose source is a line of a file with no extension, under a folder, now counts as sourced.
+- The usage line of `fetch`, and its line in the help, name `fetch page`, and the usage line ends "or --check to try the read and save nothing".
+- The line `lint` prints for a research that links out of its folder now ends "its item's saved sources", where it ended "its item's saved ticket or pull request". What a research may link is as it was.
+- A research run from this release saves pages among its sources, and marks a fact that rests on the web reader alone as `inferred`. A research written before keeps its facts as they stand: an address under a fact marked `verified` is still read as a source by `lint`, and no run rewrites it. A research that this release wrote is read by 0.23.0 as any other is.
+- Nothing else changes: no file of the map is rewritten, and no setting is new.
+
 ## 0.23.0 - 2026-12-03
 
 On the GitHub Copilot command line the plugin installs from a marketplace of its own, `azamkhanuk/copilot-plugins`, which lists only what runs on Copilot. It is named `azamkhanuk`, as Claude Code's is, so the plugin's id stays `context-central@azamkhanuk` on both hosts. On Claude Code nothing changes.
