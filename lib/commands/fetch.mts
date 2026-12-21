@@ -6,6 +6,7 @@ import { PluginError, UsageError } from '../errors.mts'
 import { requireEstate } from '../estate.mts'
 import { locked, writeWhole } from '../lock.mts'
 import { findWorkItem, folderToSaveIn, makeFolder, nextSourceNumber } from '../nodes.mts'
+import { PAGE, PAGE_NAME_CHARS, addressOf, laidPage, mediaOf, readPage } from '../page.mts'
 import { presetNamed } from '../presets.mts'
 import { requireResearch } from '../research.mts'
 import { formatBytes, localDate } from '../text.mts'
@@ -21,9 +22,17 @@ interface Asked {
   repo: string | undefined
 }
 
-export const summary = 'Read a ticket or a pull request through its connection and save it in full: fetch ticket|pr <reference> --item <item>; --research <name> saves into a research that has no item, and --check tries a connection and saves nothing'
+interface Flags {
+  item?: string
+  research?: string
+  repo?: string
+  connection?: string
+  check?: boolean
+}
 
-const USAGE = 'expected: fetch ticket|pr <reference> --item <item> [--connection <name>] [--repo <repo>], or --research <name> in place of --item to save into a research that has no item, or --check to try the connection and save nothing'
+export const summary = 'Read a ticket or a pull request through its connection, or a page of the web at its address, and save it in full: fetch ticket|pr <reference> --item <item>, or fetch page <address> --item <item>; --research <name> saves into a research that has no item, and --check tries the read and saves nothing'
+
+const USAGE = 'expected: fetch ticket|pr <reference> --item <item> [--connection <name>] [--repo <repo>], or fetch page <address> --item <item>, or --research <name> in place of --item to save into a research that has no item, or --check to try the read and save nothing'
 const ONE_WORD = /^[^\s\p{Cc}]+$/u
 const WORDS: Record<string, { word: string; label: string }> = { [TICKETS]: { word: 'ticket', label: 'Ticket' }, [PULL_REQUESTS]: { word: 'pr', label: 'Pull request' } }
 
@@ -34,16 +43,14 @@ export function run(args: string[], io: Io) {
     options: { item: { type: 'string' }, research: { type: 'string' }, repo: { type: 'string' }, connection: { type: 'string' }, check: { type: 'boolean' } },
   })
   const [typed, given] = positionals
+  const places = [values.item !== undefined, values.research !== undefined, Boolean(values.check)].filter(Boolean)
+  if (positionals.length > 2 || places.length !== 1) throw new UsageError(USAGE)
+  if (typed === PAGE) return page(given, values, io)
   const kind = Object.hasOwn(FETCH_WORDS, typed ?? '') ? FETCH_WORDS[typed] : null
   const readsItsOwn = kind === TICKETS && values.item !== undefined
-  const places = [values.item !== undefined, values.research !== undefined, Boolean(values.check)].filter(Boolean)
-  if (!kind || positionals.length > 2 || places.length !== 1 || (!given && !readsItsOwn)) throw new UsageError(USAGE)
+  if (!kind || (!given && !readsItsOwn)) throw new UsageError(USAGE)
   if ([given, values.repo].some(value => value !== undefined && !REFERENCE.test(value))) throw new UsageError('a reference and a repo are each one word that does not start with a dash')
-  const estate = requireEstate(io)
-  const item = values.item === undefined ? null : findWorkItem(estate, values.item)
-  if (values.item !== undefined && !item) throw new PluginError(`no work item "${values.item}"`)
-  const research = values.research === undefined ? null : withNoItem(requireResearch(estate, values.research))
-  const sourcesRel = item ? `${folderToSaveIn(estate, item)}/sources` : research && `${research.dirRel}/sources`
+  const { estate, item, sourcesRel } = placeOf(values, 'its ticket or pull request', io)
   const asked = { reference: given ?? ownTicket(estate, item), repo: values.repo }
   const connection = chosen(estate, kind, typed, asked.reference, values.connection)
   const { preset, reading } = readingOf(connection, kind, asked)
@@ -51,9 +58,32 @@ export function run(args: string[], io: Io) {
   const { day } = localDate(io.env)
   const laid = laidOut(preset, reading, printed, day) ?? asPrinted(connection, kind, asked, printed, day)
   if (!sourcesRel) return io.out(`ok: connection ${connection.name} read ${WORDS[kind].word} ${laid.id} (${formatBytes(Buffer.byteLength(printed))})`)
+  kept(estate, sourcesRel, typed, safe(laid.id), laid, day, io)
+}
+
+function page(typed: string | undefined, values: Flags, io: Io) {
+  if (!typed || values.connection !== undefined || values.repo !== undefined) throw new UsageError(USAGE)
+  const { estate, sourcesRel } = placeOf(values, 'a page for it', io)
+  const read = readPage(addressOf(typed), io)
+  const { day } = localDate(io.env)
+  const laid = laidPage(read, day)
+  if (!sourcesRel) return io.out(`ok: page ${laid.id} read (${formatBytes(Buffer.byteLength(read.text))}, ${mediaOf(read.kind)})`)
+  kept(estate, sourcesRel, PAGE, safe(laid.id).slice(0, PAGE_NAME_CHARS).replace(/-+$/, ''), laid, day, io)
+}
+
+function placeOf(values: Flags, what: string, io: Io) {
+  const estate = requireEstate(io)
+  const item = values.item === undefined ? null : findWorkItem(estate, values.item)
+  if (values.item !== undefined && !item) throw new PluginError(`no work item "${values.item}"`)
+  const research = values.research === undefined ? null : withNoItem(requireResearch(estate, values.research), what)
+  const sourcesRel = item ? `${folderToSaveIn(estate, item)}/sources` : research && `${research.dirRel}/sources`
+  return { estate, item, sourcesRel }
+}
+
+function kept(estate: Estate, sourcesRel: string, word: string, named: string, laid: Laid, day: string, io: Io) {
   const name = locked(estate.mapDir, () => {
     const sourcesAbs = makeFolder(estate.mapDir, sourcesRel)
-    const numbered = `${nextSourceNumber(estate.mapDir, sourcesRel)}-${day}-${typed}-${safe(laid.id)}-full-text.md`
+    const numbered = `${nextSourceNumber(estate.mapDir, sourcesRel)}-${day}-${word}-${named}-full-text.md`
     writeWhole(join(sourcesAbs, numbered), laid.text)
     return numbered
   })
@@ -61,8 +91,8 @@ export function run(args: string[], io: Io) {
   io.out(`saved: ${sourcesRel}/${name} (${formatBytes(Buffer.byteLength(laid.text))})`)
 }
 
-function withNoItem(research: Research) {
-  if (research.item) throw new PluginError(`research ${research.name} belongs to work item ${research.item}: its ticket or pull request is saved with --item ${research.item}`)
+function withNoItem(research: Research, what: string) {
+  if (research.item) throw new PluginError(`research ${research.name} belongs to work item ${research.item}: ${what} is saved with --item ${research.item}`)
   return research
 }
 
