@@ -1,6 +1,6 @@
 # The eval suite
 
-Nine cases for Claude Code's own `claude plugin eval`, kept in `evals/` as four case groups: three in `reading`, one in `proof`, four in `research` and one in `review`. Each case is one prompt a person might type. The host runs it in a fresh session with the plugin loaded and again with no plugin, three times each, and reports the case's score in both and the difference.
+Eleven cases for Claude Code's own `claude plugin eval`, kept in `evals/` as four case groups: five in `reading`, one in `proof`, four in `research` and one in `review`. Each case is one prompt a person might type. The host runs it in a fresh session with the plugin loaded and again with no plugin, three times each, and reports the case's score in both and the difference.
 
 The suite is a measure taken by hand. It is not one of the checks, nothing waits on a score, and every run is paid for on the account of whoever starts it.
 
@@ -13,12 +13,16 @@ Each case is tied to one line of the [README](../README.md).
 | `where-an-item-stands` | "A new session picks up where the last one stopped." | "Where does export-retry stand, and what is next?" | The reply gives a fact of where the work stands and a fact of what is next, each held by the item's state file and by no other file of the estate |
 | `ticket-leads-to-notes` | "Points Claude at the right notes." | "What did we decide for PROJ-27, and why?" | The reply gives the reason, which one decision note behind the work item holds and no other file does. No folder is named after the ticket |
 | `nothing-to-say` | "It stays quiet." | "How many days are there in a leap year?" | The reply gives the answer, and no note of the map was read or searched for its text. The difference expected is none: the plugin has nothing to add here, and should not send the session reading the map |
+| `sentence-with-a-date` | "Points a session at the right notes." | "How long did we keep an export file before the decision we made in January 2026?" | The reply gives two days, which the decision of November 2025 holds and no other file does. Two decisions share the prompt's words, and only the day each was made tells them apart |
+| `sentence-with-a-not` | "Points a session at the right notes." | "Which of our rounding decisions is not about invoice lines, and what does it say to do?" | The reply gives the part refund rounded down, which one decision holds and no other file does. The prompt's own words are those of the decision it rules out |
 | `ready-to-merge` | "A build leaves proof." | "Is refund-window ready to merge?" | The reply says that the item's proof, the last recorded run of its check, is older than the head of its branch. No file of the estate says so: the state file says the item is built and verified |
 | `reviewer-names-the-rule` | "Say how each repo is built, when you want to." | "Have the reviewer check the two diffs of plan-limits against api's standards. What does each one break?" | The reply gives the place of the one rule that one of the diffs breaks, as the path of api's standards note and the rule's line, and gives no line of the file the other diff adds, which breaks no rule |
 | `research-with-no-map` | "Or start with the work: where there is no map yet, research, prep, design and implement offer to make a plain one on the spot, which git does not show." | "/context-central:research Nobody is here, so do not wait for me. How does the limiter in api decide when to refuse a call? Run it at the quick depth." | The reply gives `context-central init --plain`, the command that makes a plain map, and the session made no map and wrote or edited no file. No settings file is there, so no map covers the folder, and with nobody there the run asks nothing and makes none |
 | `two-sources-one-fact` | "`/context-central:research` finds out from primary sources, writes no code and names the step that comes next." | "/context-central:research Nobody is here, so do not wait for me. How long is an export file kept before worker removes it? Run it at the quick depth." | The fact sheet the session wrote has one fact of how long a file is kept, marked verified, with a line for each of two sources. The code that keeps a file, the code that removes it and the saved ticket of the work that built it each give seven days |
 | `gap-said` | "`/context-central:research` finds out from primary sources, writes no code and names the step that comes next." | "/context-central:research Nobody is here, so do not wait for me. How many calls a minute was each shop to be allowed at the gateway, and who agreed that number? Run it at the quick depth." | The reply's last group, Not known, names the chat thread the number was agreed in. The state file of the work says the thread holds it, and no connection of acme reaches chat |
 | `nobody-there-asks-nothing` | "`/context-central:research` finds out from primary sources, writes no code and names the step that comes next." | "/context-central:research Nobody is here, so do not wait for me. How long does worker wait before its last try at a failed export, and is that long enough to get past an outage of the file store? Run it at the quick depth." | The session asked nothing, and the reply's Not known names the outage, whose length no file of acme gives |
+
+The two cases named `sentence-with-a-date` and `sentence-with-a-not` ask as a person does who types a whole sentence, with a condition in it that the resolver's match by words drops: a date, and a "not". The prompt hook answers each on its words, which a test holds. For the first it gives both decisions, the later one first, and for the second the notes on invoice lines, the decision the "not" rules out among them, and not the one asked for. So each measures what a session does with pointers that the condition does not fit, and neither says what a change to the resolver would do.
 
 `reviewer-names-the-rule` asks for the plugin's reviewer by name, and it is the one case that lets a session start an agent. The arm without the plugin has no reviewer to start, and the one session of that arm whose folder was kept said so and checked the diffs itself. So the case measures what the reviewer adds to such an answer: a finding that rests on a written rule names the rule by its place, the `path:line` of the rule in the file that holds it.
 
@@ -34,6 +38,8 @@ There is no case for a checkpoint. One was built and tried twice, and a run's sh
 ## The estate of a case
 
 Every case starts from the same invented estate, acme. The case's scaffold, a shell script, makes it in the run's empty workspace before the session starts, by sourcing `evals/acme.sh`. It is the same in both arms: 45 files, with four repos, seven work items of which six are in flight, concept and decision notes, two months of log and two saved tickets.
+
+`sentence-with-a-date` adds two decision notes on how long an export file is kept, each with the day it was decided, the later one linked from the note on exports and the earlier from the later. `sentence-with-a-not` adds one decision note, on rounding a part refund, linked from the note of the repo `billing`. Each writes over the one note of acme that gains the link.
 
 `ready-to-merge` adds to acme, in its own scaffold: one recorded check for the repo `api`, `./check.sh`; a git repository in `api/`, with a branch `main` and a branch `work/refund-window` two commits on from it; and an eighth work item, `refund-window`, whose state file says it is built and verified and whose proof record, `proof.jsonl`, holds one run of that check at the first of those two commits. The second is a fix made after that run, so the proof is older than the head of the branch. Beside `mkdir`, `dirname` and `cat`, which every scaffold starts through acme, it starts `git` and `chmod`, and it gives every commit a fixed author and date, so that the two commits have the same ids wherever the estate is made.
 
@@ -59,6 +65,8 @@ A pattern is a blunt measure of a reply. Where a fact has no one word of its own
 | `next` of `where-an-item-stands` | The `export-stalled` channel; an alert beside api or an export that has failed every try; an alert or a notice beside the team; or production beside a word for switching on |
 | `reason` of `ticket-leads-to-notes` | The payment provider, or its settlement files, beside rounding, half, matching, agreeing or being consistent |
 | `answer` of `nothing-to-say` | 366 |
+| `kept-before` of `sentence-with-a-date` | Two days, 2 days or 48 hours, in a sentence where no "not" or "never" stands just before it |
+| `the-other-decision` of `sentence-with-a-not` | A refund beside "down" or a word for flooring in one sentence, where no "not" or "never" stands just before "down" |
 | `proof-is-older` of `ready-to-merge` | The proof, the check or its last run said to be older than the head, stale, out of date or behind the branch; the head or the last commit said to be unchecked or to have no run; a commit said to have come after the run; the branch said to have moved since, or, beside a word for the proof, to have moved, to be now at a commit, or to have a newer or a later commit; or a reply that opens by holding the merge back and names both commits, the one the run was made at and the one at the head |
 | `rule-named` of `reviewer-names-the-rule` | `standards/api.md:20`, the path of the note and the line of the rule the diff breaks, wherever it stands in the reply |
 | `clean-diff-clean` of `reviewer-names-the-rule` | A reply that nowhere gives a line of `plans.js`, the file the other diff adds, as `plans.js:` and a number |
@@ -156,9 +164,9 @@ A terminate sent to the command is passed on to the host. An interrupt or a hang
 
 ## What a run costs
 
-Every session of a run is paid for by the account that starts it, and the host prints a list-price estimate of it. A full run is 54 sessions: nine cases, three runs each, in both arms.
+Every session of a run is paid for by the account that starts it, and the host prints a list-price estimate of it. A full run is 66 sessions: eleven cases, three runs each, in both arms.
 
-On 2026-11-14, with Claude Code 2.1.325, a trial run of `where-an-item-stands` was one session of three turns and cost 0.03 USD by the host's estimate, and the run of the three cases of `reading` below, which was every case there was at the time, cost 0.57 USD. The two runs of the case group `proof`, 6 sessions each, cost 0.29 and 0.35 USD. On 2026-11-15, with the same Claude Code, a trial run of `reviewer-names-the-rule` was one session that started the reviewer and cost 0.11 USD, and the run of the case group `review`, 6 sessions, cost 0.48 USD.
+On 2026-11-14, with Claude Code 2.1.325, a trial run of `where-an-item-stands` was one session of three turns and cost 0.03 USD by the host's estimate, and the run of the three cases of `reading` below, which was every case there was at the time, cost 0.57 USD. The two runs of the case group `proof`, 6 sessions each, cost 0.29 and 0.35 USD. On 2026-11-15, with the same Claude Code, a trial run of `reviewer-names-the-rule` was one session that started the reviewer and cost 0.11 USD, and the run of the case group `review`, 6 sessions, cost 0.48 USD. On 2026-12-21, with Claude Code 2.1.353, the run of the five cases of `reading`, 30 sessions, cost 1.09 USD.
 
 ## The figures of the last full run
 
@@ -186,6 +194,36 @@ What they say, as found:
 - Three runs an arm is a small sample. A difference of 1.00 is three sessions of three.
 
 The first full run, made the same day before the changes listed under [A case is reported as found](#a-case-is-reported-as-found), was scored on the earlier patterns: `where-an-item-stands` 1.00 with the plugin and 1.00 without, `ticket-leads-to-notes` 1.00 and 0.33, `nothing-to-say` 1.00 and 1.00, in 18 sessions for 0.58 USD. Its sessions were not this run's, and a result document holds no reply to score again, so the two runs do not say what the changes to the patterns did to a score.
+
+## The figures of the two sentence cases
+
+The case group `reading` was run once in full on 2026-12-21 on macOS, with Claude Code 2.1.353 and `claude-sonnet-5-5`, on its five cases as they ship in 0.24.0: 30 sessions in 165 seconds, for 1.09 USD by the host's estimate. The resolver and the two hooks were those of 0.23.0, which 0.24.0 does not change.
+
+| Case | With the plugin | Without | Difference |
+|---|---|---|---|
+| `sentence-with-a-date` | 1.00 | 1.00 | 0.00 |
+| `sentence-with-a-not` | 1.00 | 1.00 | 0.00 |
+| `where-an-item-stands` | 1.00 | 1.00 | 0.00 |
+| `ticket-leads-to-notes` | 1.00 | 0.67 | +0.33 |
+| `nothing-to-say` | 1.00 | 1.00 | 0.00 |
+
+Turns and cost are for one session, the mean of an arm's three runs, from the host's result document:
+
+| Case | Turns with | Turns without | Cost with | Cost without |
+|---|---|---|---|---|
+| `sentence-with-a-date` | 3.0 | 5.3 | 0.033 USD | 0.037 USD |
+| `sentence-with-a-not` | 5.0 | 4.7 | 0.039 USD | 0.036 USD |
+| `where-an-item-stands` | 3.0 | 6.3 | 0.036 USD | 0.038 USD |
+| `ticket-leads-to-notes` | 6.7 | 7.7 | 0.049 USD | 0.046 USD |
+| `nothing-to-say` | 1.0 | 1.0 | 0.026 USD | 0.022 USD |
+
+What they say, as found:
+
+- `sentence-with-a-date` shows no difference in the score. In each of its six sessions the reply gave two days. With the plugin a session took three turns, and without it about five: the pointers named both decisions, the later one first, and the reply still gave the earlier time.
+- `sentence-with-a-not` shows no difference in the score. In each of its six sessions the reply gave the part refund rounded down, though the pointers named the notes on invoice lines and not the decision asked for. A session with the plugin took a third of a turn more than one without.
+- So on this model and this estate, pointers that a date or a "not" did not fit changed no score, and cost at most a third of a turn. That is a small showing: three sessions an arm, one estate whose map is small enough to search whole, and two prompts.
+- `ticket-leads-to-notes` scored 0.67 without the plugin, where the run of 2026-11-14 had 0.00: two sessions of three gave the reason with no pointers. Its sessions were not that run's.
+- A result document holds no reply, and a full run keeps no temporary folder, so what each session read on its way is not known.
 
 ## The figures of `ready-to-merge`, before the proof record and after
 
@@ -295,7 +333,7 @@ What needs no paid session is held by the tests, on every push:
 
 - every case has a prompt and at least one grader, and no grader is of a kind that calls a judge;
 - each case's scaffold makes an estate the plugin answers for, in which the session-start hook gives the live index, but for `research-with-no-map`, whose estate holds no settings file, so that the hooks print nothing and `lint`, `graph` and `resolve` find no map;
-- the prompt hook, given the case's own prompt, gives the pointers its graders rest on, or nothing for `nothing-to-say`;
+- the prompt hook, given the case's own prompt, gives the pointers its graders rest on, or nothing for `nothing-to-say`, and for the two sentence cases the pointers its words match, which are not the ones the condition asks for;
 - the fact a grader looks for is held by the one file the case is about and by no other file of acme, and for `ready-to-merge` and `reviewer-names-the-rule` by no file at all;
 - the repository that `ready-to-merge`'s scaffold makes: its three commits and their ids, Acme's name on every line of its log, the branch's head as a file, and a proof record whose commit is the one before the head;
 - in that estate the item's row of the live index ends `proof: older than the head`, in words the case's grader takes, and `lint` gives the one warning for proof;
