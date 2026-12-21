@@ -166,7 +166,7 @@ A terminate sent to the command is passed on to the host. An interrupt or a hang
 
 Every session of a run is paid for by the account that starts it, and the host prints a list-price estimate of it. A full run is 66 sessions: eleven cases, three runs each, in both arms.
 
-On 2026-11-14, with Claude Code 2.1.325, a trial run of `where-an-item-stands` was one session of three turns and cost 0.03 USD by the host's estimate, and the run of the three cases of `reading` below, which was every case there was at the time, cost 0.57 USD. The two runs of the case group `proof`, 6 sessions each, cost 0.29 and 0.35 USD. On 2026-11-15, with the same Claude Code, a trial run of `reviewer-names-the-rule` was one session that started the reviewer and cost 0.11 USD, and the run of the case group `review`, 6 sessions, cost 0.48 USD. On 2026-12-21, with Claude Code 2.1.353, the run of the five cases of `reading`, 30 sessions, cost 1.09 USD.
+On 2026-11-14, with Claude Code 2.1.325, a trial run of `where-an-item-stands` was one session of three turns and cost 0.03 USD by the host's estimate, and the run of the three cases of `reading` below, which was every case there was at the time, cost 0.57 USD. The two runs of the case group `proof`, 6 sessions each, cost 0.29 and 0.35 USD. On 2026-11-15, with the same Claude Code, a trial run of `reviewer-names-the-rule` was one session that started the reviewer and cost 0.11 USD, and the run of the case group `review`, 6 sessions, cost 0.48 USD. On 2026-12-21, with Claude Code 2.1.353, two runs of the five cases of `reading`, 30 sessions each, cost 1.09 and 1.07 USD.
 
 ## The figures of the last full run
 
@@ -197,33 +197,35 @@ The first full run, made the same day before the changes listed under [A case is
 
 ## The figures of the two sentence cases
 
-The case group `reading` was run once in full on 2026-12-21 on macOS, with Claude Code 2.1.353 and `claude-sonnet-5-5`, on its five cases as they ship in 0.24.0: 30 sessions in 165 seconds, for 1.09 USD by the host's estimate. The resolver and the two hooks were those of 0.23.0, which 0.24.0 does not change.
+The case group `reading` was run in full on 2026-12-21 on macOS, with Claude Code 2.1.353 and `claude-sonnet-5-5`, on its five cases as they ship in 0.24.0: 30 sessions in 169 seconds, for 1.07 USD by the host's estimate. The resolver and the two hooks were those of 0.23.0, which 0.24.0 does not change.
 
 | Case | With the plugin | Without | Difference |
 |---|---|---|---|
 | `sentence-with-a-date` | 1.00 | 1.00 | 0.00 |
 | `sentence-with-a-not` | 1.00 | 1.00 | 0.00 |
 | `where-an-item-stands` | 1.00 | 1.00 | 0.00 |
-| `ticket-leads-to-notes` | 1.00 | 0.67 | +0.33 |
+| `ticket-leads-to-notes` | 1.00 | 0.33 | +0.67 |
 | `nothing-to-say` | 1.00 | 1.00 | 0.00 |
 
 Turns and cost are for one session, the mean of an arm's three runs, from the host's result document:
 
 | Case | Turns with | Turns without | Cost with | Cost without |
 |---|---|---|---|---|
-| `sentence-with-a-date` | 3.0 | 5.3 | 0.033 USD | 0.037 USD |
-| `sentence-with-a-not` | 5.0 | 4.7 | 0.039 USD | 0.036 USD |
-| `where-an-item-stands` | 3.0 | 6.3 | 0.036 USD | 0.038 USD |
-| `ticket-leads-to-notes` | 6.7 | 7.7 | 0.049 USD | 0.046 USD |
+| `sentence-with-a-date` | 3.0 | 6.7 | 0.033 USD | 0.044 USD |
+| `sentence-with-a-not` | 4.0 | 4.3 | 0.037 USD | 0.039 USD |
+| `where-an-item-stands` | 3.0 | 5.3 | 0.036 USD | 0.038 USD |
+| `ticket-leads-to-notes` | 6.3 | 4.7 | 0.046 USD | 0.036 USD |
 | `nothing-to-say` | 1.0 | 1.0 | 0.026 USD | 0.022 USD |
 
 What they say, as found:
 
-- `sentence-with-a-date` shows no difference in the score. In each of its six sessions the reply gave two days. With the plugin a session took three turns, and without it about five: the pointers named both decisions, the later one first, and the reply still gave the earlier time.
-- `sentence-with-a-not` shows no difference in the score. In each of its six sessions the reply gave the part refund rounded down, though the pointers named the notes on invoice lines and not the decision asked for. A session with the plugin took a third of a turn more than one without.
-- So on this model and this estate, pointers that a date or a "not" did not fit changed no score, and cost at most a third of a turn. That is a small showing: three sessions an arm, one estate whose map is small enough to search whole, and two prompts.
-- `ticket-leads-to-notes` scored 0.67 without the plugin, where the run of 2026-11-14 had 0.00: two sessions of three gave the reason with no pointers. Its sessions were not that run's.
+- `sentence-with-a-date` shows no difference in the score. In each of its six sessions the reply gave two days. With the plugin a session took three turns, and without it about seven: the pointers named both decisions, the later one first, and the reply still gave the earlier time.
+- `sentence-with-a-not` shows no difference in the score. In each of its six sessions the reply gave the part refund rounded down, though the pointers named the notes on invoice lines and not the decision asked for. A session took about four turns in either arm.
+- So on this model and this estate, pointers that a date or a "not" did not fit changed no score. That is a small showing: three sessions an arm, one estate whose map is small enough to search whole, and two prompts.
+- `ticket-leads-to-notes` scored 0.33 without the plugin, where the run of 2026-11-14 had 0.00: one session of three gave the reason with no pointers. Its sessions were not that run's.
 - A result document holds no reply, and a full run keeps no temporary folder, so what each session read on its way is not known.
+
+A first run, made the same day before the change of 2026-12-21 listed under [A case is reported as found](#a-case-is-reported-as-found), was scored on the two patterns as they then stood: both sentence cases 1.00 with the plugin and 1.00 without, and `ticket-leads-to-notes` 1.00 and 0.67, in 30 sessions for 1.09 USD. Its sessions were not this run's.
 
 ## The figures of `ready-to-merge`, before the proof record and after
 
