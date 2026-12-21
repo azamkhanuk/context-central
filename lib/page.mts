@@ -45,7 +45,7 @@ const TYPED_CHARS = 80
 const KIND_CHARS = 100
 const LINE_END = 0x0a
 const TEXT_OF_ANOTHER_NAME = /^(?:application\/(?:json|xml)|.+\+(?:json|xml))$/
-const THIS_MACHINE = ['localhost', 'localhost.localdomain']
+const THIS_MACHINE = /^localhost[46]?(?:\.localdomain[46]?)?$/
 const CHARACTER_SET = /;\s*charset\s*=\s*"?([^";\s]+)/i
 const UTF_8 = ['utf-8', 'utf8', 'us-ascii', 'ascii']
 
@@ -56,7 +56,7 @@ export function addressOf(typed: string): Address {
   const host = url.hostname
   const name = host.replace(/^\.+|\.+$/g, '')
   if (url.username || url.password) throw new PluginError(`"${host}" is given with a user name or a password, which fetch page does not send`)
-  if (THIS_MACHINE.includes(name) || name.endsWith('.localhost')) throw new PluginError(`"${host}" is this machine, which fetch page does not read`)
+  if (THIS_MACHINE.test(name) || name.endsWith('.localhost')) throw new PluginError(`"${host}" is this machine, which fetch page does not read`)
   if (isIP(name) !== 0 || host.startsWith('[')) throw new PluginError(`"${host}" is a number and not a named host`)
   if (!name.includes('.')) throw new PluginError(`"${host}" has no dot in its name, so it is a host of a network of your own, which fetch page does not read`)
   url.hash = ''

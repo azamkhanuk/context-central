@@ -225,12 +225,14 @@ test('an address that carries a user name or a password is refused', () => {
   }
 })
 
-test('an address that names this machine is refused, under either of its names, in capitals, with a port, as a host under it and with a closing dot', () => {
+test('an address that names this machine is refused, under each name a hosts file gives it, in capitals, with a port, as a host under it and with a closing dot', () => {
   assert.deepEqual(refusedOutright('https://localhost/'), saying('"localhost" is this machine, which fetch page does not read'))
   assert.deepEqual(refusedOutright('https://LOCALHOST:8443/guide'), saying('"localhost" is this machine, which fetch page does not read'))
   assert.deepEqual(refusedOutright('https://api.localhost/guide'), saying('"api.localhost" is this machine, which fetch page does not read'))
   assert.deepEqual(refusedOutright('https://api.localhost./guide'), saying('"api.localhost." is this machine, which fetch page does not read'))
   assert.deepEqual(refusedOutright('https://localhost.localdomain/guide'), saying('"localhost.localdomain" is this machine, which fetch page does not read'))
+  assert.deepEqual(refusedOutright('https://localhost6.localdomain6/guide'), saying('"localhost6.localdomain6" is this machine, which fetch page does not read'))
+  assert.deepEqual(refusedOutright('https://localhost4.localdomain4/guide'), saying('"localhost4.localdomain4" is this machine, which fetch page does not read'))
 })
 
 test('an address whose host is a number is refused, however the number is written', () => {
