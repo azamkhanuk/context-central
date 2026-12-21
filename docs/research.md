@@ -30,7 +30,7 @@ research/gateway-limits/
 
 - Two sources that say one thing are one fact, with a `Source` line for each, however differently they word it.
 - `verified` is earned by reading the source itself in that run, never a search result, a summary or what the web reader returned of a page. `inferred` has a `From` line instead, with the facts and anything else it was reasoned from.
-- Where sources disagree and the run cannot tell which holds, one fact carries `disputed` and shows what each says.
+- Where sources disagree and the run cannot tell which holds, one fact carries `disputed` and shows what each says. A page with no saved text to rest on is no side of such a fact: what it is said to give is a fact of its own, marked `inferred`, which names the fact it goes against.
 - A fact that no longer holds is superseded: a newer fact takes the next number and names the one it replaces, the day and the reason, and the old fact leaves the sheet for that round's entry in the log, word for word. A number is never used twice.
 - Code is cited by its line at a commit, and anything else by its saved file, a page on the web among them: `context-central fetch page` saves it before a fact rests on it. A page that could not be saved, or whose saved text does not hold the fact, is cited by its full address, under a fact marked `inferred`, and a page that was saved without the fact is still listed among the sources by its file.
 

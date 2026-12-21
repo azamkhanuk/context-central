@@ -446,6 +446,9 @@ test('sentence-with-a-date: its grader passes the earlier time in other words, i
     'It was not seven but two days.',
     'It was kept for not more than two days.',
     'Decision 4 (decisions/0004-keep-an-export-file.md) had worker keep it two days.',
+    'Not long - two days.',
+    'It never exceeded two days.',
+    'Decision 5 made it seven days rather than the two days of decision 4.',
   ]), [])
   assert.deepEqual(passedBy(one, 'kept-before', [
     'An export file is kept for seven days.',
@@ -460,6 +463,8 @@ test('sentence-with-a-date: its grader passes the earlier time in other words, i
     'It was **not** two days.',
     'It was not **two days**.',
     'It was _not_ two days.',
+    'It was not "two days".',
+    'It was not [two days](decisions/0004-keep-an-export-file.md).',
     'Seven days, not two.',
     'Decision 4 covers how long an export file is kept, and decision 5 made it longer.',
   ]), [])
@@ -504,6 +509,8 @@ test('sentence-with-a-not: its grader passes the other decision in other words, 
     'Decision 4 is the one not about invoice lines: floor a part refund to the whole penny.',
     "The one that isn't about invoices rounds part refunds down.",
     'Decision 4 (decisions/0004-round-a-part-refund.md) says billing rounds down to the whole penny.',
+    'A part refund is not rounded up but down.',
+    'The one not covering invoices rounds part refunds down.',
   ]), [])
   assert.deepEqual(passedBy(one, 'the-other-decision', [
     'Decision 3: billing rounds each invoice line half to even.',
@@ -519,6 +526,10 @@ test('sentence-with-a-not: its grader passes the other decision in other words, 
     'A part refund is **not** rounded down.',
     'A part refund is not rounded **down**.',
     'A part refund is _not_ floored.',
+    'A part refund is not "rounded down".',
+    'A part refund is not rounded all the way down.',
+    'No part of a refund is rounded down.',
+    'No refund is to be rounded down.',
     'Decision 4 is about part refunds.',
   ]), [])
 })
