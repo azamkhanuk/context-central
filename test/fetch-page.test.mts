@@ -193,3 +193,61 @@ test('a page for an item or a research that is not there is refused before curl 
   assert.equal(page(root, curl, [LIMITS, '--research', 'retries']).stderr, 'context-central fetch: no research "retries" in this map. Its researches: gateway-limits.\n')
   assert.equal(existsSync(join(curl, 'args')), false)
 })
+
+const refusedOutright = (address: string) => run(['fetch', 'page', address, '--check'], { cwd: withResearch(), env: { PATH: tree(makeTree({})) } })
+const saying = (what: string) => ({ code: 1, stdout: '', stderr: `context-central fetch: ${what}\n` })
+
+test('an address that is not https is refused, whether it names another scheme, no scheme or nothing after it', () => {
+  for (const address of ['http://docs.acme.example/guide', 'ftp://docs.acme.example/guide', 'file:///etc/hosts', 'docs.acme.example/guide', 'https://']) {
+    assert.deepEqual(refusedOutright(address), saying(`fetch page reads an https address, and "${address}" is not one`), address)
+  }
+})
+
+test('a refused address is said back cut at eighty characters', () => {
+  const result = refusedOutright(`http://docs.acme.example/${'guide/'.repeat(40)}`)
+
+  assert.equal(result.stderr, 'context-central fetch: fetch page reads an https address, and "http://docs.acme.example/guide/guide/guide/guide/guide/guide/guide/guide/guide/g" is not one\n')
+})
+
+test('an address with a space or a control character in it is refused as more than one word', () => {
+  for (const address of ['https://docs.acme.example/a b', 'https://docs.acme.example/a\tb', 'https://docs.acme.example/a\u0007b']) {
+    assert.deepEqual(refusedOutright(address), saying('an address is one word, with no space in it'), JSON.stringify(address))
+  }
+})
+
+test('an address that carries a user name or a password is refused', () => {
+  for (const address of ['https://dev:secret@docs.acme.example/guide', 'https://dev@docs.acme.example/guide']) {
+    assert.deepEqual(refusedOutright(address), saying('"docs.acme.example" is given with a user name or a password, which fetch page does not send'), address)
+  }
+})
+
+test('an address that names this machine is refused, under its own name, in capitals, with a port, as a host under it and with a closing dot', () => {
+  assert.deepEqual(refusedOutright('https://localhost/'), saying('"localhost" is this machine, which fetch page does not read'))
+  assert.deepEqual(refusedOutright('https://LOCALHOST:8443/guide'), saying('"localhost" is this machine, which fetch page does not read'))
+  assert.deepEqual(refusedOutright('https://api.localhost/guide'), saying('"api.localhost" is this machine, which fetch page does not read'))
+  assert.deepEqual(refusedOutright('https://api.localhost./guide'), saying('"api.localhost." is this machine, which fetch page does not read'))
+})
+
+test('an address whose host is a number is refused, however the number is written', () => {
+  assert.deepEqual(refusedOutright('https://127.0.0.1/'), saying('"127.0.0.1" is a number and not a named host'))
+  assert.deepEqual(refusedOutright('https://2130706433/'), saying('"127.0.0.1" is a number and not a named host'))
+  assert.deepEqual(refusedOutright('https://0x7f.1/'), saying('"127.0.0.1" is a number and not a named host'))
+  assert.deepEqual(refusedOutright('https://192.168.1.1/guide'), saying('"192.168.1.1" is a number and not a named host'))
+  assert.deepEqual(refusedOutright('https://[::1]/'), saying('"[::1]" is a number and not a named host'))
+})
+
+test('an address whose host has no dot in its name is refused, with a closing dot or without', () => {
+  assert.deepEqual(refusedOutright('https://intranet/wiki'), saying('"intranet" has no dot in its name, so it is a host of a network of your own, which fetch page does not read'))
+  assert.deepEqual(refusedOutright('https://intranet./wiki'), saying('"intranet." has no dot in its name, so it is a host of a network of your own, which fetch page does not read'))
+})
+
+test('a refused address starts nothing and saves nothing', NEEDS_STAND_IN, () => {
+  const root = withResearch()
+  const curl = web()
+
+  for (const address of ['http://docs.acme.example/guide', 'https://docs.acme.example/a b', 'https://dev@docs.acme.example/guide', 'https://localhost/', 'https://127.0.0.1/', 'https://intranet/wiki']) {
+    assert.equal(page(root, curl, [address, '--research', 'gateway-limits']).code, 1, address)
+  }
+  assert.equal(existsSync(join(curl, 'args')), false)
+  assert.equal(existsSync(join(root, 'research/gateway-limits/sources')), false)
+})

@@ -1,4 +1,6 @@
 import { spawnSync } from 'node:child_process'
+import { isIP } from 'node:net'
+import { PluginError } from './errors.mts'
 import { plural } from './text.mts'
 import type { Io } from './cli.mts'
 import type { Laid } from './presets.mts'
@@ -32,12 +34,22 @@ const SECONDS = 30
 const ACCEPT = 'Accept: text/markdown, text/plain;q=0.9, text/html;q=0.8, */*;q=0.1'
 const WRITE_OUT = '\\n%{http_code}\\n%{content_type}\\n%{redirect_url}\\n'
 const NOT_SAID = 'not said'
+const ONE_WORD = /^[^\s\p{Cc}]+$/u
+const TYPED_CHARS = 80
 const LINE_END = 0x0a
 
 export function addressOf(typed: string): Address {
-  const url = new URL(typed)
+  if (!ONE_WORD.test(typed)) throw new PluginError('an address is one word, with no space in it')
+  const url = URL.canParse(typed) ? new URL(typed) : null
+  if (!url || url.protocol !== 'https:') throw new PluginError(`fetch page reads an https address, and "${typed.slice(0, TYPED_CHARS)}" is not one`)
+  const host = url.hostname
+  const name = host.replace(/\.+$/, '')
+  if (url.username || url.password) throw new PluginError(`"${host}" is given with a user name or a password, which fetch page does not send`)
+  if (name === 'localhost' || name.endsWith('.localhost')) throw new PluginError(`"${host}" is this machine, which fetch page does not read`)
+  if (isIP(name) !== 0 || host.startsWith('[')) throw new PluginError(`"${host}" is a number and not a named host`)
+  if (!name.includes('.')) throw new PluginError(`"${host}" has no dot in its name, so it is a host of a network of your own, which fetch page does not read`)
   url.hash = ''
-  return { href: url.href, host: url.hostname, id: `${url.hostname}${url.pathname.replace(/\/+$/, '')}` }
+  return { href: url.href, host, id: `${host}${url.pathname.replace(/\/+$/, '')}` }
 }
 
 export function readPage(first: Address, io: Io): PageRead {
