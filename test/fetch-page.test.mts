@@ -327,6 +327,12 @@ test('a curl that fails is told by the first line it wrote, or by its exit where
   assert.equal(existsSync(join(root, 'research/gateway-limits/sources')), false)
 })
 
+test('a curl that ends its lines with a carriage return is told by its first line without one', NEEDS_STAND_IN, () => {
+  const returns = with1('exit', '9', with1('fail', 'curl: bad option: -q\r\ncurl: try --help\r\n'))
+
+  assert.deepEqual(forResearch(returns), saying('curl failed: curl: bad option: -q'))
+})
+
 test('an answer that does not end in the three lines curl was asked for is told as one that could not be read', NEEDS_STAND_IN, () => {
   for (const raw of ['', 'only a page', 'a page\n200\ntext/plain', 'two lines\nand no more\n', 'a page\n200\ntext/plain\n\nand more']) {
     assert.deepEqual(forResearch(with1('raw', raw)), saying('curl failed: its answer could not be read'), JSON.stringify(raw))
