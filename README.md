@@ -54,7 +54,7 @@ Start a session in the folder that holds your checkouts and run it once: it sets
 - **Shows each session the work in flight.** Every session starts with a short index, one line for each piece of work.
 - **Points a session at the right notes.** Name a piece of work, a pull request or a repository in your prompt, and the session gets a short list of the notes behind it.
 - **Keeps each piece of work in a small state file.** It says where the work stands, what is done and what is next.
-- **Saves long text in full.** Tickets, pull requests and threads are kept whole behind the short files, and read only on request.
+- **Saves long text in full.** Tickets, pull requests, threads and pages of the web are kept whole behind the short files, and read only on request.
 - **Keeps what research found.** A research is a folder of numbered facts, each with every source that says it saved beside it, which later runs add to, check against the code, a spec, a design or a diff, and copy out for another planner. A run writes its brief first, waits once for your yes and gathers in rounds, the first sweeping every connection it can search. It can be left to run with nobody there, and the research skill installs by itself, with no plugin.
 - **Reaches the work wherever it is tracked.** Tickets, pull requests, meetings and chat are recorded as connections, each reached by its own command-line tool, by an MCP server your session holds, or by hand. None is required.
 
@@ -99,8 +99,8 @@ Two rules keep it honest:
 ## What it runs
 
 - **Two hooks.** The host starts Node at every session start and at every prompt, for 15 and 10 seconds at most. A hook reads the map and its own small record of the session, and nothing else. In a git work tree it may start `git` once, and at a session's start it asks `git` whether the proof of each item in flight is whole, for two seconds at most.
-- **Its commands.** `context-central` runs when a session or you type it. Some commands start `git` to read what it tracks and ignores, which commit a recorded check ran on, and whether a line a standards note cites still reads as it did. `fetch`, `doctor`, `connections` and `detect` start the tool of a connection's preset, such as GitHub's, under your own sign-in.
-- **Nothing is sent.** The plugin itself opens no network connection, downloads nothing and has no dependencies. Its own commands never post anywhere. Research reads the web through the host's own tools and a connection through the server, command or skill your estate names for it. The skill asks it to post nothing, and only its agents' briefs hold them to that.
+- **Its commands.** `context-central` runs when a session or you type it. Some commands start `git` to read what it tracks and ignores, which commit a recorded check ran on, and whether a line a standards note cites still reads as it did. `fetch`, `doctor`, `connections` and `detect` start the tool of a connection's preset, such as GitHub's, under your own sign-in, and `fetch page` starts `curl` to read one page of the web that you or a session named.
+- **Nothing is sent but a read.** The plugin itself opens no network connection and has no dependencies. Its own commands never post anywhere: what reaches the network is a tool one of them starts, a preset's or `curl`, and only for a read. Research reads the web through the host's own tools and through `fetch page`, and a connection through the server, command or skill your estate names for it. The skill asks it to post nothing, and only its agents' briefs hold them to that.
 
 [What it runs, what it writes and how to remove it](docs/what-it-runs.md) has all of it: each program it starts, each place it writes outside the map, and how to take every trace away.
 
@@ -156,7 +156,7 @@ The README is the short version. Each part has a file of its own under `docs/`:
 | [Commands, skills and agents](docs/commands.md) | Every command of `context-central` with its flags, what `doctor` checks, the seven skills and the five agents |
 | [Working from a terminal](docs/terminal.md) | The launcher that runs the CLI outside a session, and what the checks have shown on Windows |
 | [What it does not do](docs/limits.md) | Every limit, with what is untested on Windows |
-| [The eval suite](docs/evals.md) | What its nine cases measure with the plugin and without, how to run it, what a run costs, and what it cannot show |
+| [The eval suite](docs/evals.md) | What its eleven cases measure with the plugin and without, how to run it, what a run costs, and what it cannot show |
 
 [CONTEXT.md](CONTEXT.md) defines the plugin's terms. [CHANGELOG.md](CHANGELOG.md) says what each release changed, and each one is on the repository's Releases page. [CONTRIBUTING.md](CONTRIBUTING.md) says how to send a change, and [SECURITY.md](SECURITY.md) how to report a security fault in private.
 

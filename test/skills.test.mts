@@ -446,6 +446,18 @@ test('a reference in a command that a skill or an agent gives is in quotes, sinc
   for (const [file, text] of everyFile()) assert.doesNotMatch(text, /(--ticket|--pr|fetch (ticket|pr|issue)) <reference>/, file)
 })
 
+test('an address in a command that a skill or an agent gives is in single quotes, since one may hold a sign the shell reads', () => {
+  for (const [file, text] of everyFile()) assert.doesNotMatch(text, /fetch page (?:<address>|"<address>")/, file)
+})
+
+test('research saves a page of the web with fetch page, in a research or with its item, and names the command where it gives each kind of reading its agent', () => {
+  const kinds = referenceText('research', 'references/agents.md')
+
+  assert.ok(step('research', '2. Gather from primary sources').includes('`context-central fetch page`'))
+  assert.ok(kinds.includes("`context-central fetch page '<address>' --research <name>`"))
+  assert.ok(kinds.includes("`context-central fetch page '<address>' --item <item>`"))
+})
+
 test('standards names the four parts that a new standards note lays out', () => {
   const root = tree(acme())
   run(['note', '--new', 'standards/api'], { cwd: root })
@@ -753,10 +765,10 @@ test("a research written as the skill's layout shows it is one the plugin reads 
   const graphed = run(['graph'], { cwd: root }).stdout
 
   assert.ok(sheet.startsWith('## Questions\n') && log.startsWith('## Round 3, 2026-11-22\n'))
-  assert.equal(saved.length, 3)
+  assert.equal(saved.length, 4)
   assert.deepEqual(opened.slice(2, 6), [
     'facts: 4 stand, 1 superseded; the next is F11',
-    'sources: 3 saved; the next is 05',
+    'sources: 4 saved; the next is 06',
     'rounds: 3, the last on 2026-11-22, stopped: a round added no fact and no lead',
     'check again by: 2026-11-29, 318 days off',
   ])

@@ -406,7 +406,7 @@ test("fetching for a research is refused where research's folder is not the plug
 test('a fetch takes one of an item, a research and a check, and for a research it needs a reference', () => {
   const root = withResearch()
   const gh = stubGh()
-  const usage = 'context-central fetch: expected: fetch ticket|pr <reference> --item <item> [--connection <name>] [--repo <repo>], or --research <name> in place of --item to save into a research that has no item, or --check to try the connection and save nothing\n'
+  const usage = 'context-central fetch: expected: fetch ticket|pr <reference> --item <item> [--connection <name>] [--repo <repo>], or fetch page <address> --item <item>, or --research <name> in place of --item to save into a research that has no item, or --check to try the read and save nothing\n'
 
   for (const args of [['pr', '88', '--item', 'PROJ-12', '--research', 'gateway-limits'], ['pr', '88', '--research', 'gateway-limits', '--check'], ['pr', '88', '--item', 'PROJ-12', '--check'], ['ticket', '--research', 'gateway-limits'], ['pr', '88']]) {
     assert.deepEqual(fetch(root, gh, args), { code: 2, stdout: '', stderr: usage }, args.join(' '))

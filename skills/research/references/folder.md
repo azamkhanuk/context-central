@@ -17,7 +17,7 @@ One research is one folder of the map, made by `context-central research new`, a
 - `## Check again by`: one day, as `<YYYY-MM-DD>`, then why that day. Take it from the `dates:` line of `research open`: the later of the two days it gives where what was found is settled, such as released code, and the nearer where it moves, such as open work.
 - `## Not reached`: each thing the questions needed that the run could not reach, one a line: what was wanted, what pointed at it, and how it could be reached, in plain words. A line that says `none` where there is none.
 - `## Facts`: the facts that stand, in the order of their numbers.
-- `## Sources`: every source a fact names, on the sheet or in the log, once, with its kind.
+- `## Sources`: every source a fact names, on the sheet or in the log, and each saved page that none names, once, with its kind.
 
 ````
 ## Questions
@@ -43,7 +43,7 @@ One research is one folder of the map, made by `context-central research new`, a
   - From: F7 and `worker/src/export.js:12` at `9c04e7d`
 - **F9** `verified` `disputed` The limit is 100 calls a minute by one source and 60 by the other.
   - Source: [04-2026-11-22-mail-limits-full-text.md](sources/04-2026-11-22-mail-limits-full-text.md): 100
-  - Source: https://example.com/limits: 60
+  - Source: [05-2026-11-22-page-example.com-limits-full-text.md](sources/05-2026-11-22-page-example.com-limits-full-text.md): 60
 - **F10** `verified` Every client is given the same limit.
   - Source: [01-2026-01-09-PROJ-12-full-text.md](../../work/PROJ-12/sources/01-2026-01-09-PROJ-12-full-text.md)
 
@@ -52,8 +52,8 @@ One research is one folder of the map, made by `context-central research new`, a
 - [02-2026-11-21-pr-88-full-text.md](sources/02-2026-11-21-pr-88-full-text.md): pull-requests
 - [03-2026-11-22-chat-retries-full-text.md](sources/03-2026-11-22-chat-retries-full-text.md): chat
 - [04-2026-11-22-mail-limits-full-text.md](sources/04-2026-11-22-mail-limits-full-text.md): mail
+- [05-2026-11-22-page-example.com-limits-full-text.md](sources/05-2026-11-22-page-example.com-limits-full-text.md): web
 - [01-2026-01-09-PROJ-12-full-text.md](../../work/PROJ-12/sources/01-2026-01-09-PROJ-12-full-text.md): tickets
-- https://example.com/limits: web
 - `api` at `3f2a9c1`: code
 - `worker` at `9c04e7d`: code
 ````
@@ -62,19 +62,19 @@ One research is one folder of the map, made by `context-central research new`, a
 
 - It says the thing itself, and never that a source says it: `Export files are kept for seven days`, with a `Source` line for each source that says so, and not `The thread says that files are kept for a week`. Who said a thing, and where, is what its `Source` lines are for. The one fact that is about a source is what a source says against what holds, as below.
 - Its number is the next one: the `facts:` line of `research open` gives it when the round is opened, and each fact written after it takes one more.
-- The first mark, `verified`, is earned only where the source itself was read in this run, by the session or by an agent that was handed the source and gives the lines it read: the code at a commit, the saved text of a ticket or a thread, the page at its address. A search result, a digest, a summary, a recollection and a note of the map are leads and not sources: read what they point at, or mark the fact `inferred`.
-- Under a fact marked `verified` there is a `- Source:` line for every source that says it, and under one marked `inferred` one `- From:` line, with the facts it was reasoned from, by number, and anything else.
+- The first mark, `verified`, is earned only where the source itself was read in this run, by the session or by an agent that was handed the source and gives the lines it read: the code at a commit, or the saved text of a ticket, a thread or a page of the web. A search result, a digest, a summary, a recollection, what the web reader returned of a page and a note of the map are leads and not sources: read what they point at, or mark the fact `inferred`.
+- Under a fact marked `verified` there is a `- Source:` line for every source that says it, and under one marked `inferred` one `- From:` line, with the facts it was reasoned from, by number, and anything else. A fact that rests on what the web reader returned of a page has `- From: <the address the web reader read>, as the web reader gave it`.
 - Two sources that say one thing are one fact with a `Source` line for each, never two facts, however differently they word it: a thread that says a week, a record that says seven days and the code that sets 7 say one thing. The same holds where the question names the sources: what they say is not a fact for each of them.
-- Where sources disagree and the run cannot tell which holds, write one fact that says what each holds, with `disputed` in backticks after its mark, a `Source` line for each, and after each a colon and what that source says. Where the run can tell, as where one of them is the thing itself, such as the code that runs, nothing is disputed: one fact says what holds, with every source that says so, and what another source says against it is a fact of its own, about that source. That fact names the source, what it gives and the number of the fact it goes against, as `The page at https://example.com/limits gives the limit as 100 calls a minute, against F7`, with that source under it. Its mark is `verified`, since the source itself was read.
+- Where sources disagree and the run cannot tell which holds, write one fact that says what each holds, with `disputed` in backticks after its mark, a `Source` line for each, and after each a colon and what that source says. A page that could not be saved, or whose saved text does not hold what it is said to give, is no side of such a fact, since it has no `Source` line to give: the fact says what the saved source holds and carries no `disputed`, and what the page is said to give is a fact of its own, about that source, which names that fact's number as the one it goes against, as below. Where neither side has saved text, each is such a fact, and the second names the first's number. Where the run can tell, as where one of them is the thing itself, such as the code that runs, nothing is disputed: one fact says what holds, with every source that says so, and what another source says against it is a fact of its own, about that source. That fact names the source, what it gives and the number of the fact it goes against, as `The page at https://example.com/limits gives the limit as 100 calls a minute, against F7`, with that source under it. Its mark is `verified`, since the source itself was read, or `inferred`, with its `From` line, where the source is a page that could not be saved or whose saved text does not hold it.
 - A fact that no longer holds is superseded, never rewritten. The fact that takes its place has the next number and a line under it, `- Supersedes F<n>, <YYYY-MM-DD>: <the reason>`. The older fact leaves the sheet for the log, as below.
 
 **A source under a fact** is one of three things:
 
 - A saved file, as a link, `[<file>](sources/<file>)`. A file the item saved is linked the same way, by its path from the sheet's folder.
-- A page on the web, by its full address.
+- A page on the web that could not be saved, or whose saved text does not hold the fact, by its full address, in the `From` line of a fact marked `inferred` and never in a `Source` line. A page whose saved text holds the fact is its saved file.
 - A line of code, as `` `<path>:<line>` at `<short commit>` `` or with a range, `<first>-<last>`, in place of the line. The path is counted from the estate root, which `context-central where` prints, and the commit is the one of that repo the line was read at, which `git -C <the repo's folder> rev-parse --short HEAD` prints. Two places in one file are cited apart, each as its own `<path>:<line>`, and never as one with a comma.
 
-**The list of sources** gives each source once, then a colon and its kind. For what came through a connection the kind is the word that connection `holds`, as `context-central connections --json` gives it. Otherwise it is `web` for a page, `paste` for pasted text, `note` for a copy of a note of the map, and `code` for a repo, written as its name and the commit read. `context-central graph` reports a saved source that no file names.
+**The list of sources** gives each source once, then a colon and its kind. For what came through a connection the kind is the word that connection `holds`, as `context-central connections --json` gives it. Otherwise it is `web` for a page that `fetch page` saved, and for one named by its address, as `- https://example.com/terms: web`, `paste` for pasted text, `note` for a copy of a note of the map, and `code` for a repo, written as its name and the commit read. `context-central graph` reports a saved source that no file names, so a page whose saved text does not hold the fact has two lines here, its saved file and its address.
 
 Where the `sheet:` line of `research open` says the sheet is past its size, move facts, whole and word for word, to pages beside it named `facts-<subject>.md`, a subject in small letters, digits and dashes, and list each page under `## Facts` with the numbers it holds.
 

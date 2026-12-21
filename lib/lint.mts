@@ -30,7 +30,7 @@ const DATED_ALLOWED = 3
 const VERIFIED = '`verified`'
 const INFERRED = '`inferred`'
 const TAB_IS = '    '
-const NAMES_A_SOURCE = [/[\w.-]*\w\.[A-Za-z]\w*:\d+/, /https?:\/\/\S+/, /\]\([^)\s]+\)|\[\[[^\]]+\]\]/]
+const NAMES_A_SOURCE = [/[\w.-]*\w\.[A-Za-z]\w*:\d+/, /(?<![\w.@/-])\/?(?:[\w.@-]+\/)+(?=[\w.@-]*[A-Za-z])[\w.@-]+:\d+/, /https?:\/\/\S+/, /\]\([^)\s]+\)|\[\[[^\]]+\]\]/]
 
 export function lintEstate(estate: Estate, env: Env): Finding[] {
   const items = listWorkItems(estate)

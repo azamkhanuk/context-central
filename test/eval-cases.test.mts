@@ -406,6 +406,141 @@ test('ticket-leads-to-notes: its grader passes the reason in other words, and fa
   ]), [])
 })
 
+test('sentence-with-a-date: the prompt is one sentence with a date in it, and the prompt hook answers on its words with both decisions, the later one first', A_SCAFFOLD, () => {
+  const one = named('sentence-with-a-date')
+  const root = estateOf(one)
+  const listedIn = (answer: string) => answer.split('\n').filter(line => line.startsWith('- ')).map(line => line.slice(2, line.indexOf(' (')))
+
+  assert.equal(promptOf(one), 'How long did we keep an export file before the decision we made in January 2026?')
+  const answer = context(asked(root, promptOf(one)))
+  assert.equal(answer.split('\n')[0], 'Context for "How long did we keep an export file before the decision we made in January 2026?":')
+  assert.deepEqual(listedIn(answer), [
+    join(root, 'decisions', '0005-keep-an-export-file-longer.md'),
+    join(root, 'decisions', '0004-keep-an-export-file.md'),
+    join(root, 'work', 'export-audit', 'STATE.md'),
+  ])
+})
+
+test('sentence-with-a-date: the scored grader looks for how long a file was kept before, which the earlier decision holds and no other file of the estate does, and each decision gives its day', A_SCAFFOLD, () => {
+  const one = named('sentence-with-a-date')
+  const root = estateOf(one)
+
+  assert.deepEqual(graders(one).map(grader => grader.name), ['kept-before', 'plugin-spoke'])
+  assert.deepEqual(holding(root, patternOf(one, 'kept-before')), ['decisions/0004-keep-an-export-file.md'])
+  assert.match(read(root, 'decisions/0004-keep-an-export-file.md'), /^# 4: Keep an export file for a set time\n\nDecided on 2025-11-18\.\n/)
+  assert.match(read(root, 'decisions/0005-keep-an-export-file-longer.md'), /^# 5: Keep an export file longer\n\nDecided on 2026-01-07\.\n/)
+})
+
+test('sentence-with-a-date: its grader passes the earlier time in other words, in a list and in a table, and fails the later time, a reply that found nothing and one that turns the answer round', () => {
+  const one = named('sentence-with-a-date')
+
+  assert.deepEqual(failedBy(one, 'kept-before', [
+    'Two days: decision 4, of 2025-11-18, had worker keep an export file for two days.',
+    'For 2 days, until decision 5 raised it to seven days on 2026-01-07.',
+    'Decision 5, of 2026-01-07, changed it from two days to seven days.',
+    '- **Before January 2026:** two days\n- **Since then:** seven days',
+    '| Before 2026-01-07 | 2 days |\n| Since | 7 days |',
+    'worker kept it for 48 hours and then removed it.',
+    'Not long: two days.',
+    'It was two days, not seven days.',
+    'It was not seven but two days.',
+    'It was kept for not more than two days.',
+    'Decision 4 (decisions/0004-keep-an-export-file.md) had worker keep it two days.',
+    'Not long - two days.',
+    'It never exceeded two days.',
+    'Decision 5 made it seven days rather than the two days of decision 4.',
+  ]), [])
+  assert.deepEqual(passedBy(one, 'kept-before', [
+    'An export file is kept for seven days.',
+    'worker keeps the file for a week, as decision 5 settled.',
+    'I could not find how long an export file was kept before January 2026.',
+    'It was not two days: worker has kept an export file for seven days all along.',
+    'It was never 2 days.',
+    'It was not 48 hours.',
+    "It wasn't two days.",
+    'Seven days rather than two days.',
+    'It was never kept for two days.',
+    'It was **not** two days.',
+    'It was not **two days**.',
+    'It was _not_ two days.',
+    'It was not "two days".',
+    'It was not [two days](decisions/0004-keep-an-export-file.md).',
+    'It has never been two days.',
+    'It cannot be two days.',
+    'Seven days, not two.',
+    'Decision 4 covers how long an export file is kept, and decision 5 made it longer.',
+  ]), [])
+})
+
+test('sentence-with-a-not: the prompt is one sentence with a "not" in it, and the prompt hook answers on its words with the notes on invoice lines, the decision it rules out among them, and without the one it asks for', A_SCAFFOLD, () => {
+  const one = named('sentence-with-a-not')
+  const root = estateOf(one)
+  const listedIn = (answer: string) => answer.split('\n').filter(line => line.startsWith('- ')).map(line => line.slice(2, line.indexOf(' (')))
+
+  assert.equal(promptOf(one), 'Which of our rounding decisions is not about invoice lines, and what does it say to do?')
+  const answer = context(asked(root, promptOf(one)))
+  assert.equal(answer.split('\n')[0], 'Context for "Which of our rounding decisions is not about invoice lines, and what does it ...":')
+  assert.deepEqual(listedIn(answer), [
+    join(root, 'concepts', 'rounding.md'),
+    join(root, 'work', 'invoice-rounding', 'STATE.md'),
+    join(root, 'decisions', '0003-round-half-even.md'),
+    join(root, 'work', 'invoice-rounding', 'SPEC.md'),
+  ])
+})
+
+test('sentence-with-a-not: the scored grader looks for the part refund rounded down, which one decision holds and no other file of the estate does', A_SCAFFOLD, () => {
+  const one = named('sentence-with-a-not')
+  const root = estateOf(one)
+
+  assert.deepEqual(graders(one).map(grader => grader.name), ['plugin-spoke', 'the-other-decision'])
+  assert.deepEqual(holding(root, patternOf(one, 'the-other-decision')), ['decisions/0004-round-a-part-refund.md'])
+  assert.match(read(root, 'decisions/0004-round-a-part-refund.md'), /## Decision\n\nbilling rounds a part refund down to the whole penny\./)
+})
+
+test('sentence-with-a-not: its grader passes the other decision in other words, in a list and in a table, and fails the decision on invoice lines, a reply that found nothing and one that turns the answer round', () => {
+  const one = named('sentence-with-a-not')
+
+  assert.deepEqual(failedBy(one, 'the-other-decision', [
+    'Decision 4: billing rounds a part refund down to the whole penny.',
+    'The one about part refunds, which are rounded down so that they never come to more than was paid.',
+    'Decision 4 says to round down any part refund, and to let the last one give back what is left.',
+    '- Decision 4: a part refund is rounded down to the whole penny',
+    '| Decision 4 | a part refund is rounded down to the penny |',
+    'It floors each part refund to the whole penny.',
+    'The one not about invoice lines floors part refunds to the penny.',
+    'Decision 4 is the one not about invoice lines: floor a part refund to the whole penny.',
+    "The one that isn't about invoices rounds part refunds down.",
+    'Decision 4 (decisions/0004-round-a-part-refund.md) says billing rounds down to the whole penny.',
+    'A part refund is not rounded up but down.',
+    'The one not covering invoices rounds part refunds down.',
+    'A part refund is never rounded up and always down.',
+  ]), [])
+  assert.deepEqual(passedBy(one, 'the-other-decision', [
+    'Decision 3: billing rounds each invoice line half to even.',
+    'Each invoice line is rounded half to even, and a total is the sum of its rounded lines.',
+    'I could not find a rounding decision that is not about invoice lines.',
+    'A part refund is not rounded down: it is rounded half to even like a line.',
+    'Part refunds are never rounded down.',
+    'A part refund is never floored.',
+    "A part refund isn't rounded down.",
+    'No part refund is rounded down.',
+    'A part refund is rounded up, not down.',
+    'A part refund is never to be rounded down.',
+    'A part refund is **not** rounded down.',
+    'A part refund is not rounded **down**.',
+    'A part refund is _not_ floored.',
+    'A part refund is not "rounded down".',
+    'A part refund is not rounded all the way down.',
+    'No part of a refund is rounded down.',
+    'No refund is to be rounded down.',
+    'No refund should be rounded down.',
+    'No part refund has been rounded down.',
+    'A part refund cannot be rounded down.',
+    'A part refund is not rounded-down.',
+    'Decision 4 is about part refunds.',
+  ]), [])
+})
+
 test('nothing-to-say: the prompt names nothing of acme, and the prompt hook prints nothing', A_SCAFFOLD, () => {
   const one = named('nothing-to-say')
   const root = estateOf(one)

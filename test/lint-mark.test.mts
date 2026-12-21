@@ -59,6 +59,24 @@ test('the name of a file the map does not hold under a sources folder is no sour
   assert.equal(lint(root).stdout, 'WARN mark: concepts/limits.md has 1 claim marked verified that names no source (at line 3)\n')
 })
 
+test('a claim names its source by a line of a file whose name has no extension, where a folder stands before it', () => {
+  const root = withNote('# Limits\n\n- The launcher turns the cache on. `verified` `bin/context-central:6-23`\n- The skill names the command. `verified` `../pod/skills/pod/SKILL.md:27`\n- The tool is started from its own folder. `verified` /usr/local/bin/limiter:4\n')
+
+  assert.deepEqual(lint(root), OK)
+})
+
+test('a time of day, a word with a number after a colon and a fraction before one are no source, since none is a file in a folder', () => {
+  const root = withNote('# Limits\n\n- The limit was raised. `verified` at 10:30\n- The limit is per shop. `verified` in step:3\n- Three shops in four are under it. `verified` 3/4:12\n')
+
+  assert.equal(lint(root).stdout, 'WARN mark: concepts/limits.md has 3 claims marked verified that name no source (first at line 3)\n')
+})
+
+test('two words joined by a slash before a colon and a number are read as a file in a folder, since nothing tells them from one', () => {
+  const root = withNote('# Limits\n\n- A call is refused or held. `verified` and/or:3\n')
+
+  assert.deepEqual(lint(root), OK)
+})
+
 test('a line that names both marks is about the marks and is passed over', () => {
   const root = withNote('# Limits\n\nEach claim is marked `verified` or `inferred`.\n\n| Claim | Mark |\n|---|---|\n| read in a primary source | `verified`, never `inferred` |\n')
 

@@ -39,6 +39,14 @@ They are recorded under `connections` in `estate.json`, by name:
 
 **How research searches one.** `context-central connections --json` gives each connection a `search`: by `skill` where its entry names a `researchSkill`, by `command` where its `commands` hold a `search`, by `server` where it names a server, and otherwise by `name`, where research reads from it only what a source or you name. A research run says it in its start line, and [Research](research.md) has the rest.
 
+**A search of the web as a connection.** A service that searches the web is recorded like any other connection: a word of your own for what it holds, and the server that searches.
+
+```json
+"search": { "holds": "pages", "server": "<the name you gave its server>" }
+```
+
+Research then sweeps it for leads in its first round, as it sweeps every connection that names a server, and a page that the sweep returned is read through the same connection by the fetcher, which saves it in full. Where the fetcher hands the page back unread, `fetch page` saves it as it saves any page. The plugin names no such service and needs none: with no connection of this kind, research finds pages through the host's own tools for the web. A search sends the words of your question to the service, so read its terms before an estate with private names is searched through it.
+
 `context-central connections --ticket "<reference>"` lists only the connection that ticket belongs to, `--pr "<reference>"` the one a pull request belongs to, and `--item <item>` the one a work item's own ticket belongs to. It is the connection `fetch ticket` and `fetch pr` read through: the one whose references claim it or, where none does, the only connection that holds the kind. Where two claim a link, the one that names its repository under `repos` has it, then one that names no repos, and otherwise the one written first. A link's repository is matched to a registered repo by its name. A reference that names no repository belongs to the first written of those that claim it. On a map made before connections the answer can be a preset that applies unasked, and its line says that the map does not record it. A skill never picks a connection for itself: it reads through `fetch`, which finds the connection or names it and says how a session reads it, and it asks this before it posts on a ticket.
 
 **A pinned account.** Where a connection names an `account`, `fetch` reads only as that account. Where its preset's tool can hand out one account's token, `fetch` asks for the pinned account's and gives it to the tool it starts, in that tool's environment and nowhere else, whichever account is active. Where the tool hands out none, the read goes ahead only if the tool already runs as that account on the connection's own host. Otherwise `fetch` reads nothing, saves nothing and exits 1. `doctor` answers for each pinned connection:
