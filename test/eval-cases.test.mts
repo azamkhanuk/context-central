@@ -465,6 +465,8 @@ test('sentence-with-a-date: its grader passes the earlier time in other words, i
     'It was _not_ two days.',
     'It was not "two days".',
     'It was not [two days](decisions/0004-keep-an-export-file.md).',
+    'It has never been two days.',
+    'It cannot be two days.',
     'Seven days, not two.',
     'Decision 4 covers how long an export file is kept, and decision 5 made it longer.',
   ]), [])
@@ -511,6 +513,7 @@ test('sentence-with-a-not: its grader passes the other decision in other words, 
     'Decision 4 (decisions/0004-round-a-part-refund.md) says billing rounds down to the whole penny.',
     'A part refund is not rounded up but down.',
     'The one not covering invoices rounds part refunds down.',
+    'A part refund is never rounded up and always down.',
   ]), [])
   assert.deepEqual(passedBy(one, 'the-other-decision', [
     'Decision 3: billing rounds each invoice line half to even.',
@@ -530,6 +533,10 @@ test('sentence-with-a-not: its grader passes the other decision in other words, 
     'A part refund is not rounded all the way down.',
     'No part of a refund is rounded down.',
     'No refund is to be rounded down.',
+    'No refund should be rounded down.',
+    'No part refund has been rounded down.',
+    'A part refund cannot be rounded down.',
+    'A part refund is not rounded-down.',
     'Decision 4 is about part refunds.',
   ]), [])
 })
