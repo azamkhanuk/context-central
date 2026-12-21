@@ -296,14 +296,25 @@ test('a curl that the system will not start is told with what the system said', 
   assert.deepEqual(result, saying(`curl failed: spawnSync ${join(dir, 'curl')} ENOENT`))
 })
 
-test('curl is started from the PATH by its bare name where the file is curl.exe, and one in the folder the command is run from is not started', EXE_NAMES, () => {
+test('where the file is curl.exe, the one on the PATH is started by its full path, and one in the folder the command is run from is not started', EXE_NAMES, () => {
   const dir = tree(makeTree({}))
   const root = withResearch()
   copyFileSync(process.execPath, join(dir, 'curl.exe'))
   copyFileSync(process.execPath, join(root, 'curl.exe'))
 
-  assert.match(run(['fetch', 'page', LIMITS, '--check'], { cwd: root, env: { PATH: dir } }).stderr, /^context-central fetch: curl failed: /)
+  const started = run(['fetch', 'page', LIMITS, '--check'], { cwd: root, env: { PATH: dir } })
+
+  assert.equal(started.stderr.toLowerCase(), `context-central fetch: curl failed: ${join(dir, 'curl.exe')}: bad option: -q\n`.toLowerCase())
   assert.deepEqual(run(['fetch', 'page', LIMITS, '--check'], { cwd: root, env: { PATH: tree(makeTree({})) } }), saying('a page is not read here: curl is not on PATH'))
+})
+
+test('a curl that a signal ends is told by the signal where it wrote nothing', NEEDS_STAND_IN, () => {
+  const dir = tree(makeTree({ curl: '#!/bin/sh\nkill -TERM $$\n' }))
+  chmodSync(join(dir, 'curl'), 0o755)
+
+  const result = run(['fetch', 'page', LIMITS, '--check'], { cwd: withResearch(), env: { PATH: dir } })
+
+  assert.deepEqual(result, saying('curl failed: ended by SIGTERM'))
 })
 
 test('a curl that fails is told by the first line it wrote, or by its exit where it wrote none, and nothing is saved', NEEDS_STAND_IN, () => {

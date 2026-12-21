@@ -1,5 +1,5 @@
 ---
 type: regex
-pattern: '(?:^|[.\n])(?![^.\n]*(?:\b(?:not|never)\b|\w+n\Wt\b)\s+(?:\w+\s+){0,2}(?:(?:round\w*\s+(?:\w+\s+){0,2})?down\b|floor\w*))(?![^.\n]*\bno\s+(?:\w+\s+){0,2}refunds?\s+(?:\w+\s+){0,2}(?:round\w*\s+down\b|floor\w*))(?=[^.\n]*\brefunds?\b)[^.\n]*\b(?:down|floor\w*)\b'
+pattern: '(?:^|\n|\.\s)(?!(?:[^.\n]|\.(?!\s|$))*(?<![A-Za-z])(?:not|never|[A-Za-z]+n[^A-Za-z\s]t)(?![A-Za-z])[*_\x60]*\s+[*_\x60]*(?!about(?![A-Za-z]))(?:[A-Za-z0-9-]+[*_\x60]*\s+[*_\x60]*){0,2}(?:(?:round[A-Za-z]*[*_\x60]*\s+[*_\x60]*(?:[A-Za-z0-9-]+[*_\x60]*\s+[*_\x60]*){0,2})?down(?![A-Za-z])|floor))(?!(?:[^.\n]|\.(?!\s|$))*(?<![A-Za-z])no[*_\x60]*\s+[*_\x60]*(?:[A-Za-z0-9-]+[*_\x60]*\s+[*_\x60]*){0,2}refunds?[*_\x60]*\s+[*_\x60]*(?:[A-Za-z0-9-]+[*_\x60]*\s+[*_\x60]*){0,2}(?:round[A-Za-z]*[*_\x60]*\s+[*_\x60]*down(?![A-Za-z])|floor))(?=(?:[^.\n]|\.(?!\s|$))*(?<![A-Za-z])refunds?(?![A-Za-z]))(?:[^.\n]|\.(?!\s|$))*(?<![A-Za-z])(?:down|floor[A-Za-z]*)(?![A-Za-z])'
 flags: i
 ---

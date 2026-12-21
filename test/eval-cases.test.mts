@@ -443,6 +443,9 @@ test('sentence-with-a-date: its grader passes the earlier time in other words, i
     'worker kept it for 48 hours and then removed it.',
     'Not long: two days.',
     'It was two days, not seven days.',
+    'It was not seven but two days.',
+    'It was kept for not more than two days.',
+    'Decision 4 (decisions/0004-keep-an-export-file.md) had worker keep it two days.',
   ]), [])
   assert.deepEqual(passedBy(one, 'kept-before', [
     'An export file is kept for seven days.',
@@ -453,6 +456,10 @@ test('sentence-with-a-date: its grader passes the earlier time in other words, i
     'It was not 48 hours.',
     "It wasn't two days.",
     'Seven days rather than two days.',
+    'It was never kept for two days.',
+    'It was **not** two days.',
+    'It was not **two days**.',
+    'It was _not_ two days.',
     'Seven days, not two.',
     'Decision 4 covers how long an export file is kept, and decision 5 made it longer.',
   ]), [])
@@ -495,6 +502,8 @@ test('sentence-with-a-not: its grader passes the other decision in other words, 
     'It floors each part refund to the whole penny.',
     'The one not about invoice lines floors part refunds to the penny.',
     'Decision 4 is the one not about invoice lines: floor a part refund to the whole penny.',
+    "The one that isn't about invoices rounds part refunds down.",
+    'Decision 4 (decisions/0004-round-a-part-refund.md) says billing rounds down to the whole penny.',
   ]), [])
   assert.deepEqual(passedBy(one, 'the-other-decision', [
     'Decision 3: billing rounds each invoice line half to even.',
@@ -506,6 +515,10 @@ test('sentence-with-a-not: its grader passes the other decision in other words, 
     "A part refund isn't rounded down.",
     'No part refund is rounded down.',
     'A part refund is rounded up, not down.',
+    'A part refund is never to be rounded down.',
+    'A part refund is **not** rounded down.',
+    'A part refund is not rounded **down**.',
+    'A part refund is _not_ floored.',
     'Decision 4 is about part refunds.',
   ]), [])
 })

@@ -32,7 +32,7 @@ research/gateway-limits/
 - `verified` is earned by reading the source itself in that run, never a search result, a summary or what the web reader returned of a page. `inferred` has a `From` line instead, with the facts and anything else it was reasoned from.
 - Where sources disagree and the run cannot tell which holds, one fact carries `disputed` and shows what each says.
 - A fact that no longer holds is superseded: a newer fact takes the next number and names the one it replaces, the day and the reason, and the old fact leaves the sheet for that round's entry in the log, word for word. A number is never used twice.
-- Code is cited by its line at a commit, and anything else by its saved file, a page on the web among them: `context-central fetch page` saves it before a fact rests on it. A page that could not be saved is cited by its full address, under a fact marked `inferred`.
+- Code is cited by its line at a commit, and anything else by its saved file, a page on the web among them: `context-central fetch page` saves it before a fact rests on it. A page that could not be saved, or whose saved text does not hold the fact, is cited by its full address, under a fact marked `inferred`, and a page that was saved without the fact is still listed among the sources by its file.
 
 **Where it is linked from.** With an item, the item's state file lists the fact sheet under where the detail lives. With none, the note of each repo it is about links it, `repos/<repo>.md`, made where the map has none. A research about no repo the map registers is linked from nothing, and the closing answer says so.
 
