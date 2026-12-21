@@ -311,7 +311,7 @@ test('a move to another host is said with the new address, and is not followed',
 
   const result = page(root, curl, [LIMITS, '--research', 'gateway-limits'])
 
-  assert.deepEqual(result, saying('the page at docs.acme.example/guide/limits has moved to another host: https://www.acme.example/guide/limits. Nothing is saved'))
+  assert.deepEqual(result, saying('the page at docs.acme.example/guide/limits has moved to another host, and nothing is saved: https://www.acme.example/guide/limits'))
   assert.deepEqual(lastWords(curl), [LIMITS])
   assert.equal(existsSync(join(root, 'research/gateway-limits/sources')), false)
 })

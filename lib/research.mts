@@ -84,7 +84,7 @@ const A_DAY = /\b\d{4}-\d{2}-\d{2}\b/
 const SUPERSEDES = /^- Supersedes F(\d+)(?:, (\d{4}-\d{2}-\d{2}): (\S.*))?/
 const ONCE = 'a number is used once across the sheet and the log'
 const LEAVES = 'a superseded fact leaves the sheet for the log'
-const LINKS_ITS_OWN = "a research links its own files, a full address and its item's saved ticket or pull request"
+const LINKS_ITS_OWN = "a research links its own files, a full address and its item's saved sources"
 
 export function readingTemplateOf({ estateRoot, config }: Estate) {
   if (config.readingTemplate === undefined) return undefined

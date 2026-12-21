@@ -87,7 +87,7 @@ function followed(first: Address, at: Address, movesLeft: number, io: Io): PageR
 function movedTo(first: Address, moved: string) {
   const next = readable(moved)
   if (!next) throw new PluginError(`the page at ${first.id} has moved to "${moved.slice(0, TYPED_CHARS)}", which fetch page does not read`)
-  if (next.host !== first.host) throw new PluginError(`the page at ${first.id} has moved to another host: ${next.href}. Nothing is saved`)
+  if (next.host !== first.host) throw new PluginError(`the page at ${first.id} has moved to another host, and nothing is saved: ${next.href}`)
   return next
 }
 
