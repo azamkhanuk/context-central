@@ -5,6 +5,7 @@ import { FETCH_WORDS, PULL_REQUESTS, REFERENCE, TICKETS, chosenAmong, kindOf, li
 import { PluginError, UsageError } from '../errors.mts'
 import { requireEstate } from '../estate.mts'
 import { locked, writeWhole } from '../lock.mts'
+import { howItFailed } from '../machine.mts'
 import { findWorkItem, folderToSaveIn, makeFolder, nextSourceNumber } from '../nodes.mts'
 import { PAGE, PAGE_NAME_CHARS, addressOf, laidPage, mediaOf, readPage } from '../page.mts'
 import { presetNamed } from '../presets.mts'
@@ -155,7 +156,7 @@ function started(preset: Preset, reading: Reading, connection: Connection, io: I
     throw new PluginError(`connection ${connection.name} is not read by fetch here: ${whyNotStarted(preset, io.env)}.${instead(connection)}`)
   }
   if (result.error) throw new PluginError(`${preset.program} failed: ${result.error.message}`)
-  if (result.status !== 0) throw new PluginError(`${preset.program} failed: ${firstLine(result.stderr) || `exit ${result.status}`}`)
+  if (result.status !== 0) throw new PluginError(`${preset.program} failed: ${howItFailed(result)}`)
   return result.stdout
 }
 
@@ -184,8 +185,4 @@ function asPrinted(connection: Connection, kind: string, { reference }: Asked, p
 
 function safe(id: string) {
   return id.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'unnamed'
-}
-
-function firstLine(text: string | null) {
-  return (text ?? '').trim().split('\n')[0]
 }

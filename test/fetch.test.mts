@@ -235,6 +235,36 @@ test('a failing gh is reported by the first line it wrote, and nothing is saved'
   assert.deepEqual(sources(root), ['01-2026-01-09-PROJ-12-full-text.md'])
 })
 
+test('a gh that ends its lines with a carriage return is reported by its first line without one', NEEDS_STAND_IN, () => {
+  const root = tree(acme())
+  const failure = 'GraphQL: Could not resolve to a PullRequest with the number of 99.\r\nTry again later.\r'
+
+  const result = fetch(root, stubGh(), ['pr', '99', '--item', 'PROJ-12'], { GH_STUB_FAIL: failure })
+
+  assert.deepEqual(result, { code: 1, stdout: '', stderr: 'context-central fetch: gh failed: GraphQL: Could not resolve to a PullRequest with the number of 99.\n' })
+})
+
+test('a gh that a signal ends is reported by the signal where it wrote nothing, and nothing is saved', NEEDS_STAND_IN, () => {
+  const root = tree(acme())
+  const gh = tree(makeTree({ gh: '#!/bin/sh\nkill -TERM $$\n' }))
+  chmodSync(join(gh, 'gh'), 0o755)
+
+  const result = fetch(root, gh, ['pr', '88', '--item', 'PROJ-12'])
+
+  assert.deepEqual(result, { code: 1, stdout: '', stderr: 'context-central fetch: gh failed: ended by SIGTERM\n' })
+  assert.deepEqual(sources(root), ['01-2026-01-09-PROJ-12-full-text.md'])
+})
+
+test('a gh that fails and wrote nothing is reported by its exit', NEEDS_STAND_IN, () => {
+  const root = tree(acme())
+  const gh = tree(makeTree({ gh: '#!/bin/sh\nexit 4\n' }))
+  chmodSync(join(gh, 'gh'), 0o755)
+
+  const result = fetch(root, gh, ['pr', '88', '--item', 'PROJ-12'])
+
+  assert.deepEqual(result, { code: 1, stdout: '', stderr: 'context-central fetch: gh failed: exit 4\n' })
+})
+
 test('a machine without gh is told so', () => {
   const root = tree(acme())
   const emptyPath = tree(makeTree({}))
