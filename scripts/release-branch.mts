@@ -8,7 +8,7 @@ const tag = `${name}--v${version}`
 
 function git(...args: string[]) {
   const ran = spawnSync('git', args, { encoding: 'utf8' })
-  if (ran.status !== 0) throw new Error((ran.stderr || ran.error?.message || `git ${args[0]} exited ${ran.status}`).trim())
+  if (ran.status !== 0) throw new Error((ran.stderr || ran.error?.message || `git ${args[0]} ${ran.status === null ? `ended by ${ran.signal}` : `exited ${ran.status}`}`).trim())
   return ran.stdout
 }
 

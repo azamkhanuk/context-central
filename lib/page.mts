@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { isIP } from 'node:net'
 import { PluginError } from './errors.mts'
-import { isOnlyAScript, onPath } from './machine.mts'
+import { howItFailed, isOnlyAScript, onPath } from './machine.mts'
 import { plural } from './text.mts'
 import type { Io } from './cli.mts'
 import type { Laid } from './presets.mts'
@@ -107,7 +107,7 @@ function answerOf(address: Address, io: Io): Answer {
   const failed = result.error as NodeJS.ErrnoException | undefined
   if (failed?.code === 'ENOBUFS') throw tooLarge(address)
   if (failed) throw new PluginError(`${PROGRAM} failed: ${failed.message}`)
-  if (result.status !== 0) throw new PluginError(`${PROGRAM} failed: ${result.stderr.toString().trim().split(/\r?\n/)[0] || (result.status === null ? `ended by ${result.signal}` : `exit ${result.status}`)}`)
+  if (result.status !== 0) throw new PluginError(`${PROGRAM} failed: ${howItFailed(result)}`)
   return parsed(result.stdout)
 }
 

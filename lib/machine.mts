@@ -10,6 +10,12 @@ export interface AccountToken {
   token: string
 }
 
+interface Ended {
+  status: number | null
+  signal: NodeJS.Signals | null
+  stderr: string | Buffer | null
+}
+
 const ACCOUNTS_TIMEOUT_MS = 5000
 const ONE_WORD = /^[^\s\p{Cc}]+$/u
 // Node starts a .exe or a .com without a shell, and nothing else.
@@ -36,6 +42,10 @@ export function isOnlyAScript(name: string, env: Env) {
     .filter(Boolean)
     .flatMap(dir => SCRIPT_NAMES(name).map(file => join(dir, file)))
     .some(isFile)
+}
+
+export function howItFailed({ status, signal, stderr }: Ended) {
+  return String(stderr ?? '').trim().split(/[\r\n]/)[0] || (status === null ? `ended by ${signal}` : `exit ${status}`)
 }
 
 export function accountsOf(preset: Preset, env: Env, entry?: Entry): Account[] {

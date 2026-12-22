@@ -235,6 +235,38 @@ test('a failing gh is reported by the first line it wrote, and nothing is saved'
   assert.deepEqual(sources(root), ['01-2026-01-09-PROJ-12-full-text.md'])
 })
 
+test('a gh that wrote a carriage return is reported by what it wrote before the first one, whether a line feed, a second carriage return or more words came after it', NEEDS_STAND_IN, () => {
+  const root = tree(acme())
+  const gh = stubGh()
+
+  for (const after of ['\r\nTry again later.\r', '\r\r\nTry again later.\r\r', '\rTry again later.\r']) {
+    const result = fetch(root, gh, ['pr', '99', '--item', 'PROJ-12'], { GH_STUB_FAIL: `GraphQL: Could not resolve to a PullRequest with the number of 99.${after}` })
+
+    assert.deepEqual(result, { code: 1, stdout: '', stderr: 'context-central fetch: gh failed: GraphQL: Could not resolve to a PullRequest with the number of 99.\n' }, JSON.stringify(after))
+  }
+})
+
+test('a gh that a signal ends is reported by the signal where it wrote nothing, and nothing is saved', NEEDS_STAND_IN, () => {
+  const root = tree(acme())
+  const gh = tree(makeTree({ gh: '#!/bin/sh\nkill -TERM $$\n' }))
+  chmodSync(join(gh, 'gh'), 0o755)
+
+  const result = fetch(root, gh, ['pr', '88', '--item', 'PROJ-12'])
+
+  assert.deepEqual(result, { code: 1, stdout: '', stderr: 'context-central fetch: gh failed: ended by SIGTERM\n' })
+  assert.deepEqual(sources(root), ['01-2026-01-09-PROJ-12-full-text.md'])
+})
+
+test('a gh that fails and wrote nothing is reported by its exit', NEEDS_STAND_IN, () => {
+  const root = tree(acme())
+  const gh = tree(makeTree({ gh: '#!/bin/sh\nexit 4\n' }))
+  chmodSync(join(gh, 'gh'), 0o755)
+
+  const result = fetch(root, gh, ['pr', '88', '--item', 'PROJ-12'])
+
+  assert.deepEqual(result, { code: 1, stdout: '', stderr: 'context-central fetch: gh failed: exit 4\n' })
+})
+
 test('a machine without gh is told so', () => {
   const root = tree(acme())
   const emptyPath = tree(makeTree({}))
@@ -254,6 +286,16 @@ test('gh is started by its bare name where the file is gh.exe', EXE_NAMES, () =>
 
   assert.equal(result.code, 1)
   assert.match(result.stderr, /^context-central fetch: gh failed: /)
+})
+
+test('where gh.exe ends its lines with a carriage return, the first line it wrote is reported without one', EXE_NAMES, () => {
+  const root = tree(acme())
+  const dir = tree(makeTree({}))
+  copyFileSync(process.execPath, join(dir, 'gh.exe'))
+
+  const result = run(['fetch', 'pr', '88', '--item', 'PROJ-12'], { cwd: root, env: { PATH: dir } })
+
+  assert.match(result.stderr, /^context-central fetch: gh failed: [^\r\n]+\n$/)
 })
 
 test('a fetch needs a kind, a reference and an item', () => {

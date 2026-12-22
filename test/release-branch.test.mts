@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
-import { REPO, checkout, disposable, git, spawned } from './helpers.mts'
+import { NEEDS_STAND_IN, REPO, checkout, disposable, git, spawned, standIns } from './helpers.mts'
 import type { Checkout } from './helpers.mts'
 
 const tree = disposable()
@@ -165,4 +165,22 @@ test('where origin cannot be reached, the script exits 1 with what git said and 
   assert.equal(result.stdout, '')
   assert.match(result.stderr, /^release could not be moved to context-central--v0\.3\.0: /)
   assert.equal(onOrigin(made, 'refs/heads/release'), '')
+})
+
+test('a git that a signal ends is told by the signal where it wrote nothing', NEEDS_STAND_IN, () => {
+  const made = repository()
+  const dir = tree(standIns({ git: '#!/bin/sh\nkill -TERM $$\n' }))
+
+  const result = spawned(process.execPath, [SCRIPT], { cwd: made.main, env: { ...made.env, PATH: dir } })
+
+  assert.deepEqual(result, { code: 1, stdout: '', stderr: `release could not be moved to ${TAG}: git ls-remote ended by SIGTERM\n` })
+})
+
+test('a git that fails and wrote nothing is told by its exit', NEEDS_STAND_IN, () => {
+  const made = repository()
+  const dir = tree(standIns({ git: '#!/bin/sh\nexit 3\n' }))
+
+  const result = spawned(process.execPath, [SCRIPT], { cwd: made.main, env: { ...made.env, PATH: dir } })
+
+  assert.deepEqual(result, { code: 1, stdout: '', stderr: `release could not be moved to ${TAG}: git ls-remote exited 3\n` })
 })
