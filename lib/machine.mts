@@ -45,7 +45,7 @@ export function isOnlyAScript(name: string, env: Env) {
 }
 
 export function howItFailed({ status, signal, stderr }: Ended) {
-  return String(stderr ?? '').trim().split(/\r?\n/)[0] || (status === null ? `ended by ${signal}` : `exit ${status}`)
+  return String(stderr ?? '').trim().split(/[\r\n]/)[0] || (status === null ? `ended by ${signal}` : `exit ${status}`)
 }
 
 export function accountsOf(preset: Preset, env: Env, entry?: Entry): Account[] {
