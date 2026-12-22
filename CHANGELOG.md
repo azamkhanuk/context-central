@@ -2,6 +2,23 @@
 
 Each release of context-central, newest first. The version is the one in `.claude-plugin/plugin.json`, which `plugin.json` at the root carries too from 0.22.0. An installed copy stays on its release until `claude plugin update` finds a newer one under the id it was installed as, `context-central@azamkhanuk` or, for a copy installed before 0.14.0, `context-central@context-central`, or until auto-update does where that is on.
 
+## 0.24.1 - 2026-12-22
+
+`fetch` says how a connection's program failed as it says it of a page's `curl`. Nothing changes in what the hooks, the skills or the agents do.
+
+- **A program that a signal ended is told by the signal.** Where the program of a connection's preset, such as `gh`, was ended by a signal and had written nothing to its error stream, `fetch ticket` and `fetch pr` printed `gh failed: exit null`. They now print `gh failed: ended by SIGTERM`, with the signal's own name. A program that fails and writes nothing is told by its exit as before, as `gh failed: exit 4`.
+- **The first line a failing program wrote is given without a carriage return.** `fetch` cut that line at a line feed alone, so a program that ends its lines with a carriage return and a line feed, as programs on Windows do, left the carriage return at the end of the line `fetch` printed.
+- **One place says it.** The reading of a page and the reading through a connection take these words from one module, where 0.24.0 had them right for a page alone. What `fetch page` prints is unchanged.
+- **The contributing notes** say a release raises the version in both manifests, as `.claude/CLAUDE.md` says.
+
+What was shown: on macOS, 0.24.0 and this release were each run against three stand-ins for `gh`: one that ends itself with a signal, one that fails after writing lines that end in a carriage return, and one that fails and writes nothing. 0.24.0 printed `exit null` for the first and kept the carriage return of the second, and this release prints the lines above. On Linux and macOS the tests start the same three. On Windows, where a stand-in cannot start, a test starts a copy of Node named `gh.exe`, which fails with lines that end in a carriage return: run there against 0.24.0, the line `fetch` printed ended in one, and the test holds it to one line without. No program has been ended by a signal on Windows.
+
+For a map that already exists:
+
+- The line `fetch ticket` and `fetch pr` print where the connection's program was ended by a signal and wrote nothing names the signal, where it read `exit null`.
+- The line they print where that program failed no longer ends in a carriage return where the program's own first line did.
+- Nothing else changes: no file of the map is rewritten, and no setting is new.
+
 ## 0.24.0 - 2026-12-21
 
 Research keeps a page of the web before a fact rests on it. `fetch` takes a third word, `fetch page`, which reads one page at its address and saves what the site gave as a numbered source, and the research skill has it run before a fact from the web is written. The eval suite gains two cases that ask a whole sentence, and `lint` reads a line of any file as a source.
