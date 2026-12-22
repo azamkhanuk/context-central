@@ -286,6 +286,16 @@ test('gh is started by its bare name where the file is gh.exe', EXE_NAMES, () =>
   assert.match(result.stderr, /^context-central fetch: gh failed: /)
 })
 
+test('where gh.exe ends its lines with a carriage return, the first line it wrote is reported without one', EXE_NAMES, () => {
+  const root = tree(acme())
+  const dir = tree(makeTree({}))
+  copyFileSync(process.execPath, join(dir, 'gh.exe'))
+
+  const result = run(['fetch', 'pr', '88', '--item', 'PROJ-12'], { cwd: root, env: { PATH: dir } })
+
+  assert.match(result.stderr, /^context-central fetch: gh failed: [^\r\n]+\n$/)
+})
+
 test('a fetch needs a kind, a reference and an item', () => {
   const root = tree(acme())
   const gh = stubGh()
