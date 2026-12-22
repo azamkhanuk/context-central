@@ -4,7 +4,7 @@ A fault you have found is welcome as an issue: the bug report form asks for what
 
 ## The checks
 
-The plugin needs Node 22.18 or later and has no dependencies at run time. `npm install` brings in the type checker and Node's types, which only `npm run typecheck` needs.
+The plugin needs Node 24.3 or later and has no dependencies at run time. `npm install` brings in the type checker and Node's types, which only `npm run typecheck` needs.
 
 ```sh
 npm test                    # every test, through the command line as a process

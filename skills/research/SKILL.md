@@ -3,7 +3,7 @@ name: research
 description: Answer a question from primary sources, keep what was found as a research folder in the map with every source saved beside it, and name the step that comes next, writing no code.
 argument-hint: <question> [item]
 disable-model-invocation: true
-compatibility: Needs Node 22.18 or later and the `context-central` command on the PATH.
+compatibility: Needs Node 24.3 or later and the `context-central` command on the PATH.
 allowed-tools: Bash(context-central *) Read(/${CLAUDE_SKILL_DIR}/**)
 ---
 

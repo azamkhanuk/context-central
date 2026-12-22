@@ -44,7 +44,7 @@ type Finding = string | Note | null | undefined
 
 export const summary = 'Check the set-up: node, config, hub, lint, links, repos, git, notes, evidence, worktrees, proof, standards, hooks, copies, connections'
 
-const MIN_NODE = [22, 18]
+const MIN_NODE = [24, 3]
 const HOME_SPELLINGS = ['$HOME', '${HOME}', '~']
 // Elsewhere a backslash in a hook command is an escape, not a separator.
 const oneSeparator = sep === '\\' ? (text: string) => text.replaceAll('\\', '/') : (text: string) => text

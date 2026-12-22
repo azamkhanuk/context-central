@@ -8,7 +8,7 @@ It is for people whose work runs across several repositories, or across many ses
 
 ## Install
 
-It works with Claude Code and the GitHub Copilot CLI. One paste for your host, then one skill. It needs Node 22.18 or later: [What it needs](#what-it-needs) has the rest.
+It works with Claude Code and the GitHub Copilot CLI. One paste for your host, then one skill. It needs Node 24.3 or later: [What it needs](#what-it-needs) has the rest.
 
 ### 1. Get the plugin
 
@@ -107,7 +107,7 @@ Two rules keep it honest:
 ## What it needs
 
 - Claude Code 2.1.275 or later, or the Copilot command line 1.0.116 or later
-- Node 22.18 or later, as `node` on the `PATH` your host starts with
+- Node 24.3 or later, as `node` on the `PATH` your host starts with
 - macOS, Linux (WSL included) or Windows
 - on Windows, Git for Windows as well
 
