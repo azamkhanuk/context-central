@@ -32,4 +32,4 @@ The repository is public. Nothing in it, and no commit message, may name a clien
 
 ## Releases
 
-A release is one pull request that raises `version` in `.claude-plugin/plugin.json` and adds that version's section, dated, at the top of [CHANGELOG.md](CHANGELOG.md). What a release changes for a map that already exists goes under that heading in its section. [What stays put before 1.0](docs/install.md#what-stays-put-before-10) says what a release may change.
+A release is one pull request that raises `version` in `.claude-plugin/plugin.json` and in `plugin.json` at the root, and adds that version's section, dated, at the top of [CHANGELOG.md](CHANGELOG.md). What a release changes for a map that already exists goes under that heading in its section. [What stays put before 1.0](docs/install.md#what-stays-put-before-10) says what a release may change.
