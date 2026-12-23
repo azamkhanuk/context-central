@@ -48,8 +48,8 @@ const HOST = 'github.com'
 const LINK = /^[a-z][a-z0-9+.-]*:\/\//i
 // An ssh host alias for a second key is written github.com-<name>.
 const REMOTE = /^(?:[a-z][a-z0-9+.-]*:\/\/)?(?:[^@/\s]+@)?github\.com(?:-[\w-]+)?(?::\d+)?[:/](?<org>[^/]+)\/(?<repo>[^/]+?)(?:\.git)?\/?$/
-const ANY_OWNER = '[\\w-]+'
-const IN_A_REPOSITORY = new RegExp(`^${numberIn(`(?<owner>${ANY_OWNER})`)}$`, 'i')
+const ANY_OWNER = '(?<owner>[\\w-]+)'
+const IN_A_REPOSITORY = new RegExp(`^${numberIn(ANY_OWNER)}$`, 'i')
 const BARE_NUMBER = /^(?:#|GH-)?\d+$/i
 const NUMBERS: InARepository = {
   isBare: reference => BARE_NUMBER.test(reference),
@@ -143,7 +143,7 @@ function onHost(entry: Entry) {
 }
 
 function repoAt({ host, org }: Entry) {
-  return `https://${literal(typeof host === 'string' && host ? host : HOST)}/${typeof org === 'string' && org ? literal(org) : '[\\w.-]+'}/(?<repo>[\\w.-]+)`
+  return `https://${literal(typeof host === 'string' && host ? host : HOST)}/${typeof org === 'string' && org ? literal(org) : '(?<owner>[\\w.-]+)'}/(?<repo>[\\w.-]+)`
 }
 
 function ownerIn({ org }: Entry) {

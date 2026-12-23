@@ -202,6 +202,13 @@ test('a bare number is read from the one repo its connection names, wherever the
   }
 })
 
+test('a map made before connections reads a bare number as it did, whatever its code host holds under repos', NEEDS_STAND_IN, () => {
+  for (const repos of [['acme/web'], ['web'], ['web', 'api'], { web: 1 }, 'web', null]) {
+    const root = tree(acme({}, { repos: [WEB_KNOWN, API], codeHost: { type: 'github', repos } }))
+    assert.deepEqual(asked(root, HERE, 'pr', '88'), { read: '88', repo: undefined, in: '' }, JSON.stringify(repos))
+  }
+})
+
 test('a ticket is read from the repo its connection names as a pull request is, and so is the ticket of an item that is asked for by the item alone', NEEDS_STAND_IN, () => {
   const [known, unknown] = [serving(['web'], [WEB_KNOWN, API]), serving(['web'])]
   const gh = stubGh()

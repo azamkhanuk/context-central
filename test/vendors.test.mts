@@ -53,6 +53,13 @@ test('github: a number with its repository is the issue of that repository alone
   assert.equal(first(root, 'look at acme/till#41 please'), 'acme/till#41 reads as a ticket of connection issues. No work item answers to it.')
 })
 
+test('github: with no organisation named, a repository is told from one of the same name under another owner, by a number and by a link', () => {
+  const root = estate({ issues: { holds: 'tickets', preset: 'github' } }, { 'work/first/STATE.md': state('first', 'Theirs', 'elsewhere/web#41', 'In flight.'), 'work/second/STATE.md': state('second', 'Ours', 'acme/web#41', 'In flight.') })
+
+  for (const [text, item] of [['acme/web#41', 'second'], ['Elsewhere/web#41', 'first'], ['https://github.com/acme/web/issues/41', 'second'], ['https://github.com/Elsewhere/web/issues/41', 'first']]) assert.equal(answer(root, `look at ${text} please`)?.item, item, text)
+  assert.equal(first(root, 'look at another/web#41 please'), 'another/web#41 reads as a ticket of connection issues. No work item answers to it.')
+})
+
 test('github: a number after a path, an address, a page or a repository of another organisation is no reference', () => {
   const [root, anyones] = [GITHUB, { issues: { holds: 'tickets', preset: 'github' } }].map(connections => withTicket(connections, '#41'))
 

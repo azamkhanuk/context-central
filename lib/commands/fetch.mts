@@ -134,7 +134,7 @@ function placeOfRead(estate: Estate, connection: Connection, { reference, repo }
   if (!numbers) return asTyped
   const placed = (name: string) => placeOfRepo(estate, connection, numbers, estate.config.repos.find(registered => registered.name === name)!, io)
   if (repo !== undefined) return estate.config.repos.some(({ name }) => name === repo) ? placed(repo) : asTyped
-  const served = [...new Set(connection.entry.repos)]
+  const served = estate.oldMap ? [] : [...new Set(connection.entry.repos)]
   if (served.length === 0 || !numbers.isBare(reference)) return asTyped
   const here = repoAt(estate, io.cwd)?.name
   if (served.length === 1) return placed(served[0])

@@ -40,6 +40,7 @@ export interface Reference {
   at: number
   connection: Connection
   id: string
+  owner: string | null
   repo: string | null
 }
 
@@ -128,7 +129,7 @@ export function referencesIn(connections: Connection[], text: string): Reference
       [...text.matchAll(pattern)]
         .filter(match => match[0] !== '')
         .map(match => ({
-          reference: { text: match[0], at: match.index, connection, id: match.groups?.id ?? match[0], repo: match.groups?.repo ?? null },
+          reference: { text: match[0], at: match.index, connection, id: match.groups?.id ?? match[0], owner: match.groups?.owner ?? null, repo: match.groups?.repo ?? null },
           rank: [-match[0].length, order, match.groups?.id === undefined ? 1 : 0],
         })),
     ),
@@ -178,8 +179,11 @@ function only(connections: Connection[]) {
 }
 
 export function sameReference(a: Reference, b: Reference) {
-  const inOneRepo = a.repo === null || b.repo === null || a.repo.toLowerCase() === b.repo.toLowerCase()
-  return a.connection.name === b.connection.name && a.id.toLowerCase() === b.id.toLowerCase() && inOneRepo
+  return a.connection.name === b.connection.name && a.id.toLowerCase() === b.id.toLowerCase() && mayBeOne(a.owner, b.owner) && mayBeOne(a.repo, b.repo)
+}
+
+function mayBeOne(a: string | null, b: string | null) {
+  return a === null || b === null || a.toLowerCase() === b.toLowerCase()
 }
 
 export function isLink(reference: Reference) {

@@ -479,6 +479,14 @@ test('two notes that both answer a prompt come with the higher weighed score fir
   assert.deepEqual(pointedAt(root, prompt), ['docs/courier.md', 'docs/daily.md'])
 })
 
+test('a prompt that is the whole title of a note is given that note though its words are in many notes, and one with a word more is weighed', () => {
+  const [root, inWork] = ['docs/rota.md', 'work/rounds/notes/rota.md'].map(rota => ofTwentyFive({ 'docs/courier-depot.md': '# Where they start\n\nThe courier, the depot.\n', [rota]: '# Courier depot rounds\n\nA list.\n' }, [['courier', 7], ['depot', 7], ['rounds', 8]]))
+
+  assert.deepEqual(pointedAt(root, 'courier depot rounds'), ['docs/courier-depot.md', 'docs/rota.md'])
+  assert.deepEqual(pointedAt(root, 'courier depot rounds tomorrow'), ['docs/courier-depot.md'])
+  assert.deepEqual(pointedAt(inWork, 'the courier depot rounds?'), ['docs/courier-depot.md', 'work/rounds/notes/rota.md'])
+})
+
 test('a long pasted prompt is not matched on its words', () => {
   const root = tree(acme(BILLING))
 

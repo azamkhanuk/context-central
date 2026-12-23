@@ -653,6 +653,16 @@ test('a note that answers is given though another scores higher that has none of
   assert.equal(resolution.more, 0)
 })
 
+test('a note or a term that is the whole of a query is given before a note that only passes behind a better one that does not', () => {
+  const others = { 'docs/billing.md': `# Billing\n\n${four('billing')}`, 'docs/money.md': `# Billing\n\n${four('billing', 'retries')}` }
+  const titled = tree(acme({ ...others, 'docs/x.md': '# Billing retries\n\nLater.\n' }))
+  const term = tree(acme({ ...others, 'glossary.md': '# Glossary\n\n**Billing retries**: A charge that is tried again.\n' }))
+
+  assert.deepEqual(resolved(titled, 'billing', 'retries').pointers.map(({ rel, why }) => [rel, why]), [['docs/x.md', 'named: billing retries']])
+  assert.deepEqual(rels(resolved(term, 'billing', 'retries')), ['glossary.md'])
+  assert.deepEqual(rels(resolved(tree(acme(others)), 'billing', 'retries')), ['docs/money.md'])
+})
+
 test('one matched word is not a confident match', () => {
   const root = tree(acme({ 'concepts/billing-retries.md': BILLING_NOTE }))
 
