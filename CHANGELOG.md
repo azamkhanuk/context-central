@@ -6,7 +6,7 @@ Each release of context-central, newest first. The version is the one in `.claud
 
 `resolve 41` finds the work item named `41`. Until now a number typed alone found no work item by its name, unless it was a work item's ticket or a connection read it as a reference. So a step that was handed such a name could report an item that was there as not found.
 
-- **A work item named by a number.** `resolve 41` answers the work item whose whole name is `41`, in flight or finished, with `--json`, `--absolute` and `--max` as for any other. The number has to be the name as it is written: `41?`, `the 41` and `0041` do not find that item. A note, a decision, an `id` or an alias is still not found by a number alone.
+- **A work item named by a number.** `resolve 41` answers the work item whose whole name is `41`, in flight or finished, with `--json`, `--absolute` and `--max` as for any other. This is for a number that is no work item's ticket and that no connection reads as a reference: those were answered before, and are answered the same. The number has to be the name as it is written: `41?`, `the 41` and `0041` do not find that item. A note, a decision, an `id` or an alias is still not found by such a number.
 - **A prompt is answered as before.** A number alone that brought up nothing there still does, though a work item is named by it, since a number is how a person picks an option.
 - **A name such as `ab-12`,** whose letters are too few to count as a word, was taken for a number alone too, where no connection reads it as a ticket. `resolve` now finds that work item by its whole name. A prompt that is such a name and nothing more is still given nothing.
 
@@ -14,8 +14,8 @@ What was shown: on macOS the author's plugin `pod`, which runs the steps one aft
 
 For a map that already exists:
 
-- `resolve` of a number alone lists the work item of that name, where it said that there was no confident match, and `--json` prints the item where it printed `null`. The same goes for a name such as `ab-12`.
-- Where a research and a work item are named by one number, `resolve` gives the work item. Before, it gave neither.
+- `resolve` of a number lists the work item of that name where it said that there was no confident match, and `--json` prints the item where it printed `null`. The same goes for a name such as `ab-12`.
+- Where a research and a work item are named by one such number, `resolve` gives the work item. Before, it gave neither.
 - Nothing else changes: the hooks add what they added, no file of the map is rewritten, and no setting is new.
 
 ## 0.26.0 - 2026-12-23

@@ -39,7 +39,7 @@ Four limits:
 
 - A prompt longer than `budgets.hookTextChars` (600 characters) is matched only on work item tickets and names, links and repo names. It is not matched on its words, a title or a name written with spaces, nor on an identifier, a node's name, a term or a code name, and no ticket without a work item is reported: a pasted log or diff would match those by chance.
 - On the command line `resolve` has one more route after free text: when two or more words of the query all sit in the name and title of one work item, and of no other, the answer is that item. The hook never uses it. Routes 5 to 8 come after it there.
-- `resolve` answers a work item whose whole name is a number, as `resolve 41` does where an item is named `41`. The number has to be the name as it is written, so `resolve 041` does not find that item, and a note or a decision of the number is not found by it.
+- `resolve` answers a number alone, in the sense above, with the work item of exactly that name: `resolve 41` finds the item named `41`, and `resolve ab-12`, whose letters are too few to count, the one named `ab-12`. `resolve 041` and `resolve '41?'` do not find the item `41`, and no note or decision is found that way.
 - `resolve` weighs no word of free text, since a query is typed to find a note: one that counts for nothing in a prompt counts for nothing there too, and any other counts whole. So it can find a note for words that bring up none as a prompt.
 
 ## When a large session resumes with an expired cache
