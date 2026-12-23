@@ -810,7 +810,7 @@ test('a research is opened with its item, its facts and the next number, its sav
       'research gateway-limits: How the gateway limits a shop',
       'item: PROJ-12',
       'facts: 3 stand, 1 superseded; the next is F10',
-      'sources: 2 saved; the next is 05',
+      'sources: 2 saved, none linked from PROJ-12; the next is 05, and 02 in PROJ-12',
       'rounds: 2, the last on 2026-01-14, stopped: a round added no fact and no lead',
       'check again by: 2026-02-13, 29 days off',
       `sheet: ${sizeOf(FULL_SHEET)} B of 16 KB`,
@@ -831,7 +831,7 @@ test('with --json a research is opened as one object with the same nine things',
     title: 'How the gateway limits a shop',
     item: 'PROJ-12',
     facts: { stand: 3, superseded: 1, next: 'F10' },
-    sources: { saved: 2, next: '05' },
+    sources: { saved: 2, next: '05', item: { linked: 0, next: '02' } },
     rounds: { last: 2, day: '2026-01-14', stopped: 'a round added no fact and no lead' },
     checkAgain: { day: '2026-02-13', daysOff: 29 },
     sheet: { bytes: sizeOf(FULL_SHEET), limit: 16000, pages: 0 },
@@ -842,7 +842,7 @@ test('with --json a research is opened as one object with the same nine things',
     title: 'Limits',
     item: null,
     facts: { stand: 0, superseded: 0, next: 'F1' },
-    sources: { saved: 0, next: '01' },
+    sources: { saved: 0, next: '01', item: null },
     rounds: { last: 0, day: null, stopped: null },
     checkAgain: null,
     sheet: { bytes: 42, limit: 16000, pages: 0 },
@@ -929,10 +929,59 @@ test('the next number of a fact is one more than the highest on the sheet, on it
 test('the next number of a source is one more than the highest that opens a name with two or three digits, so the hundredth source is 100', () => {
   const next = (...names: string[]) => opened(tree(acme({ 'research/gateway-limits/index.md': FULL_SHEET, ...Object.fromEntries(names.map(name => [`research/gateway-limits/sources/${name}`, '# Saved\n'])) })), 'sources')
 
-  assert.equal(next('99-2026-01-14-chat-retries-full-text.md'), 'sources: 1 saved; the next is 100')
-  assert.equal(next('100-2026-01-14-chat-retries-full-text.md', '02-2026-01-14-mail-full-text.md'), 'sources: 2 saved; the next is 101')
-  assert.equal(next('2026-01-09-notes.md', '7-chat.md', '1000-chat.md', '03chat.md'), 'sources: 4 saved; the next is 01')
-  assert.equal(next('08-2026-01-14-chat-full-text.md', '12-2026-01-14-export.csv'), 'sources: 1 saved; the next is 13')
+  assert.equal(next('99-2026-01-14-chat-retries-full-text.md'), 'sources: 1 saved, none linked from PROJ-12; the next is 100, and 02 in PROJ-12')
+  assert.equal(next('100-2026-01-14-chat-retries-full-text.md', '02-2026-01-14-mail-full-text.md'), 'sources: 2 saved, none linked from PROJ-12; the next is 101, and 02 in PROJ-12')
+  assert.equal(next('2026-01-09-notes.md', '7-chat.md', '1000-chat.md', '03chat.md'), 'sources: 4 saved, none linked from PROJ-12; the next is 01, and 02 in PROJ-12')
+  assert.equal(next('08-2026-01-14-chat-full-text.md', '12-2026-01-14-export.csv'), 'sources: 1 saved, none linked from PROJ-12; the next is 13, and 02 in PROJ-12')
+})
+
+const linksTo = (...names: string[]) => names.map(name => `- [${name}](../../work/PROJ-12/sources/${name})`).join('\n')
+const savedWith = (item: string, ...names: string[]): TreeFiles => Object.fromEntries(names.map(name => [`work/${item}/sources/${name}`, '# Saved\n']))
+const LINKED = ['02-2026-01-10-pr-88-full-text.md', '03-2026-01-11-mail-full-text.md', '04-2026-01-12-chat-full-text.md', '05-2026-01-13-page-full-text.md', '21-2026-01-14-page-full-text.md']
+const sourcesOf = (more: TreeFiles, settings: { [key: string]: Json } = {}) => {
+  const root = tree(acme({ 'research/gateway-limits/index.md': FULL_SHEET, ...more }, settings))
+  return [opened(root, 'sources'), (JSON.parse(open(root, NAME, '--json').stdout) as { sources: unknown }).sources]
+}
+
+test("the saved sources of a research's item that the research links are counted beside its own, each once, with the item's next number: from the sheet, a page, the brief, the log and the set-aside list, and not from the reading or a fenced block", () => {
+  const [sheet, page, logged, readingAlone, highest] = LINKED
+  const files = {
+    ...savedWith('PROJ-12', ...LINKED),
+    ...savedWith('PROJ-13', sheet),
+    'research/gateway-limits/index.md': `${FULL_SHEET}\n${linksTo(sheet, sheet)}\n- [another item's](../../work/PROJ-13/sources/${sheet})\n- [gone](../../work/PROJ-12/sources/09-gone.md)\n`,
+    'research/gateway-limits/facts-retries.md': `# Retries\n\n${linksTo(sheet, page)}\n`,
+    'research/gateway-limits/log.md': `${FULL_LOG}\n${linksTo(logged)}\n\n\`\`\`\n${linksTo(highest)}\n\`\`\`\n`,
+    'research/gateway-limits/reading.md': `# The reading\n\n${linksTo(readingAlone)}\n`,
+  }
+
+  assert.deepEqual(sourcesOf(files), ['sources: none saved, 3 linked from PROJ-12; the next is 01, and 22 in PROJ-12', { saved: 0, next: '01', item: { linked: 3, next: '22' } }])
+  assert.deepEqual(sourcesOf({ ...files, 'research/gateway-limits/sources/01-2026-01-14-chat-full-text.md': '# Saved\n' })[0], 'sources: 1 saved, 3 linked from PROJ-12; the next is 02, and 22 in PROJ-12')
+})
+
+test('research open counts the linked sources of the item as a hand-over copies them', () => {
+  const [sheet, page] = LINKED
+  const root = tree(acme({ ...savedWith('PROJ-12', ...LINKED), 'research/gateway-limits/index.md': `${FULL_SHEET.replaceAll(/\[0[34]-[^\]]*\]\([^)]*\)/g, 'the thread')}\n${linksTo(sheet, page)}\n` }))
+  const handed = join(tree(makeTree({})), 'handed')
+
+  const copied = research(root, 'handover', NAME, handed)
+
+  assert.equal(copied.code, 0, copied.stderr)
+  assert.deepEqual(readdirSync(join(handed, 'sources')), [`item-${sheet}`, `item-${page}`])
+  assert.equal(opened(root, 'sources'), 'sources: none saved, 2 linked from PROJ-12; the next is 01, and 22 in PROJ-12')
+})
+
+test('a research with no item, or with one that is no longer there, has the line of its own sources alone, and one whose item has saved nothing yet is told so', () => {
+  const alone = ['sources: none saved; the next is 01', { saved: 0, next: '01', item: null }]
+
+  assert.deepEqual(sourcesOf({ 'research/gateway-limits/index.md': FULL_SHEET.replace('item: PROJ-12\n', '') }), alone)
+  assert.deepEqual(sourcesOf({ 'research/gateway-limits/index.md': FULL_SHEET.replace('PROJ-12', 'PROJ-99') }), alone)
+  assert.deepEqual(sourcesOf({ 'research/gateway-limits/index.md': FULL_SHEET.replace('PROJ-12', 'PROJ-13'), 'work/PROJ-13/STATE.md': '# PROJ-13\n' }), ['sources: none saved, none linked from PROJ-13; the next is 01, and 01 in PROJ-13', { saved: 0, next: '01', item: { linked: 0, next: '01' } }])
+})
+
+test("a research whose item's sources reach 999 is not opened, since no number is left for the next of them", () => {
+  const root = tree(acme({ 'research/gateway-limits/index.md': FULL_SHEET, ...savedWith('PROJ-12', '999-2026-01-14-chat-full-text.md') }))
+
+  assert.deepEqual(open(root, NAME), { code: 1, stdout: '', stderr: 'context-central research: work/PROJ-12/sources holds 999 numbered sources, and no number is left\n' })
 })
 
 test('a research whose sources reach 999 is not opened, since no number is left for the next', () => {

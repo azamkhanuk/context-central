@@ -4,7 +4,7 @@ import { parseArgs } from 'node:util'
 import { citedIn, judgedIn } from '../citations.mts'
 import { PluginError, UsageError } from '../errors.mts'
 import { repoAt, repoFolder, requireEstate } from '../estate.mts'
-import { handOver } from '../handover.mts'
+import { handOver, linkedItemSources } from '../handover.mts'
 import { locked, writeWhole } from '../lock.mts'
 import { onPath } from '../machine.mts'
 import { EVIDENCE_DIR, findWorkItem, makeFolder, nextSourceNumber } from '../nodes.mts'
@@ -24,7 +24,7 @@ interface Standing {
   title: string
   item: string | null
   facts: { stand: number; superseded: number; next: string }
-  sources: { saved: number; next: string }
+  sources: { saved: number; next: string; item: { linked: number; next: string } | null }
   rounds: { last: number; day: string | null; stopped: string | null }
   checkAgain: { day: string; daysOff: number } | null
   sheet: { bytes: number; limit: number; pages: number }
@@ -151,13 +151,14 @@ function standingOf(estate: Estate, research: Research, today: string): Standing
   const [researchSheetBytes, researchStableDays, researchMovingDays] = (['researchSheetBytes', 'researchStableDays', 'researchMovingDays'] as const).map(key => aNumber(estate, key))
   const { stands, superseded, unread, rounds, checkAgain } = readResearch(research)
   const last = rounds.reduce<(typeof rounds)[number] | null>((highest, round) => (highest && highest.number > round.number ? highest : round), null)
+  const item = research.item === null ? null : findWorkItem(estate, research.item)
   const on = (days: number) => ({ days, day: new Date(Date.parse(`${today}T00:00:00Z`) + days * A_DAY_MS).toISOString().slice(0, 10) })
   return {
     name: research.name,
     title: research.title,
     item: research.item,
     facts: { stand: stands.length, superseded: superseded.length, next: `F${Math.max(0, ...[...stands, ...superseded, ...unread].map(fact => fact.number)) + 1}` },
-    sources: { saved: research.sources.length, next: nextSourceNumber(estate.mapDir, `${research.dirRel}/sources`) },
+    sources: { saved: research.sources.length, next: nextSourceNumber(estate.mapDir, `${research.dirRel}/sources`), item: item && { linked: linkedItemSources(estate, research), next: nextSourceNumber(estate.mapDir, `${item.dirRel}/sources`) } },
     rounds: { last: last?.number ?? 0, day: last?.day ?? null, stopped: last?.stopped ?? null },
     checkAgain: checkAgain === null ? null : { day: checkAgain, daysOff: Math.round((Date.parse(`${checkAgain}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / A_DAY_MS) },
     sheet: { bytes: research.sheet.bytes, limit: researchSheetBytes, pages: research.pages.length },
@@ -180,7 +181,7 @@ function said({ name, title, item, facts, sources, rounds, checkAgain, sheet, da
     `research ${name}: ${title}`,
     ...(item ? [`item: ${item}`] : []),
     `facts: ${facts.stand + facts.superseded === 0 ? 'none' : `${stand}, ${facts.superseded || 'none'} superseded`}; the next is ${facts.next}`,
-    `sources: ${sources.saved || 'none'} saved; the next is ${sources.next}`,
+    `sources: ${sources.saved || 'none'} saved${sources.item ? `, ${sources.item.linked || 'none'} linked from ${item}` : ''}; the next is ${sources.next}${sources.item ? `, and ${sources.item.next} in ${item}` : ''}`,
     `rounds: ${rounds.day === null ? 'none' : `${rounds.last}, the last on ${rounds.day}, ${rounds.stopped === null ? 'not stopped' : `stopped: ${rounds.stopped}`}`}`,
     `check again by: ${checkAgain === null ? 'no date on the sheet' : `${checkAgain.day}, ${off(checkAgain.daysOff)}`}`,
     past
