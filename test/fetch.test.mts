@@ -261,6 +261,17 @@ test('a number that no connection claims is read through the one that serves the
   }
 })
 
+test('a number that one of two connections claims by a pattern of its own is read through that one, wherever the command is run and whichever repo the other serves', NEEDS_STAND_IN, () => {
+  for (const [typed, holds, spelling, pattern] of [['pr', 'pull-requests', '#88', '#\\d+'], ['ticket', 'tickets', '88', '\\d+']]) {
+    const connections = { shop: { holds, preset: 'github', repos: ['web'], references: [pattern] }, back: { holds, preset: 'github', repos: ['api'] } }
+    const root = tree(acme({}, { repos: [WEB_KNOWN, API], connections }))
+    for (const from of [HERE, 'web', 'api']) {
+      assert.equal(asked(root, from, typed, spelling).repo, 'acme-shop/storefront', `${typed} ${from}`)
+      assert.equal(run(['connections', `--${typed}`, spelling], { cwd: join(root, from) }).stdout.split(' ')[0], 'shop')
+    }
+  }
+})
+
 test('a map made before connections reads a bare number as it did, whatever its code host holds under repos', NEEDS_STAND_IN, () => {
   for (const repos of [['acme/web'], ['web'], ['web', 'api'], { web: 1 }, 'web', null]) {
     const root = tree(acme({}, { repos: [WEB_KNOWN, API], codeHost: { type: 'github', repos } }))

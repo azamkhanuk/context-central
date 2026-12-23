@@ -161,10 +161,11 @@ export function chosenAmong({ recorded, unasked, oldMap, here }: Held, word: str
   const fallback = !oldMap ? only(written) : word === NEW_WORD ? (only(written) ?? asBefore) : (asBefore ?? only(candidates))
   const claims = claimsOn(candidates, reference)
   const first = claims[0]?.candidate
-  const numbered = oldMap ? [] : candidates.filter(candidate => kindOf(candidate)?.inARepository?.isBare(reference))
-  const byRepo = numbered.length > 1 && (first ? numbered.includes(first) : numbered.length === candidates.length)
+  const claimants = claims.map(({ candidate }) => candidate)
+  const numbered = oldMap ? [] : (first ? claimants : candidates).filter(candidate => kindOf(candidate)?.inARepository?.isBare(reference))
+  const byRepo = numbered.length > 1 && (first ? numbered[0] === first : numbered.length === candidates.length)
   const claiming = byRepo ? servingHere(numbered, here) : (servingFirst(claims.filter(({ repo }) => repo !== undefined)) ?? first)
-  return { one: claiming ?? fallback ?? null, kind, candidates, claims: claims.map(({ candidate }) => candidate) }
+  return { one: claiming ?? fallback ?? null, kind, candidates, claims: claimants }
 }
 
 export function ticketOf(recorded: Connection[], { id, ticket }: { id: string; ticket: string | null }) {
@@ -184,12 +185,16 @@ function claimsOn(candidates: Connection[], reference: string): Claim[] {
 }
 
 function servingFirst(claims: Claim[]) {
-  const serving = claims.find(({ candidate, repo }) => servedBy(candidate).some(name => name.toLowerCase() === repo))
+  const serving = claims.find(({ candidate, repo }) => serves(candidate, repo))
   return (serving ?? claims.find(({ candidate }) => !candidate.entry.repos))?.candidate
 }
 
 function servingHere(candidates: Connection[], here: string | null) {
-  return servingFirst(candidates.map(candidate => ({ candidate, repo: here?.toLowerCase() }))) ?? candidates.find(candidate => servedBy(candidate).length === 0)
+  return candidates.find(candidate => serves(candidate, here?.toLowerCase())) ?? candidates.find(candidate => servedBy(candidate).length === 0)
+}
+
+function serves(candidate: Connection, repo: string | undefined) {
+  return servedBy(candidate).some(name => name.toLowerCase() === repo)
 }
 
 function servedBy({ entry }: Connection) {

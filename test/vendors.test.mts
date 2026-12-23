@@ -96,6 +96,8 @@ test('github: a bare ticket that another vendor claims as well belongs to the co
   assert.equal(holder('.', { shop: github('web'), boards }), 'shop')
   assert.equal(holder('api', { boards, shop: github('web'), back: github('api') }), 'boards')
   assert.equal(holder('.', { shop: github('web'), any: github() }), 'any')
+  const unnamed = { holds: 'tickets', preset: 'github' }
+  assert.deepEqual([holder('.', { any: github(), other: unnamed }), holder('.', { other: unnamed, any: github() })], ['any', 'other'])
 })
 
 test('github: a number after a path, an address, a page or a repository of another organisation is no reference', () => {
