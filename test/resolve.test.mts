@@ -1197,16 +1197,63 @@ test('a node that cannot be read is passed over, and the others that share its i
   assert.deepEqual(rels(resolved(root, 'rfc9')), ['docs/porch.md'])
 })
 
-test('a number alone names nothing, though a note, a decision and a work item bear it', () => {
-  const root = tree(acme({ 'concepts/42.md': '# 42\n\nThe answer.\n', 'decisions/0042-the-answer.md': '# The answer\n', 'work/42/STATE.md': '---\nitem: 42\ntitle: Forty-two\nstatus: active\n---\n# 42\n' }))
+const stateOf = (item: string, status = 'active') => `---\nitem: ${item}\ntitle: Cap the calls\nstatus: ${status}\n---\n# ${item}\n`
+const NUMBERED = {
+  'concepts/42.md': '# 42\n\nThe answer.\n',
+  'decisions/0042-the-answer.md': '# The answer\n',
+  'work/42/STATE.md': stateOf('42'),
+  'work/42/SPEC.md': '# Spec\n',
+  'work/42/DESIGN.md': '# Design\n',
+}
 
-  assert.equal(resolve(root, '42').stdout, 'No confident match for "42".\n')
-  assert.equal(resolve(root, 'forty-two').stdout.split('\n')[0], 'Context for work item 42:')
-  assert.equal(resolve(root, '42?').stdout, 'No confident match for "42?".\n')
-  assert.equal(resolve(root, '(42)').stdout, 'No confident match for "(42)".\n')
-  assert.equal(resolve(root, 'the 42').stdout, 'No confident match for "the 42".\n')
-  assert.equal(resolve(root, ' 0042 ').stdout, 'No confident match for "0042".\n')
+test('a work item whose whole name is a number is found by it, and the note and the decision of that number are not listed', () => {
+  const root = tree(acme(NUMBERED))
+  const line = (rel: keyof typeof NUMBERED, why: string) => `- ${join(root, rel)} (${Buffer.byteLength(NUMBERED[rel])} B) ${why}`
+
+  assert.deepEqual(resolve(root, '42', '--absolute'), {
+    code: 0,
+    stdout: [
+      'Context for work item 42:',
+      line('work/42/STATE.md', 'state file: where the work stands and what is next'),
+      line('work/42/SPEC.md', 'spec of the work item'),
+      line('work/42/DESIGN.md', 'design of the work item'),
+      '',
+    ].join('\n'),
+    stderr: '',
+  })
+  const { by, key, item } = resolved(root, ' 42 ')
+  assert.deepEqual({ by, key, item }, { by: 'item', key: 'item:42', item: '42' })
+})
+
+test('a work item named by a number is not found by that number with anything round it or with other zeros', () => {
+  const root = tree(acme({ ...NUMBERED, 'work/0077/STATE.md': stateOf('0077'), 'work/10234/STATE.md': stateOf('10234') }))
+
+  for (const query of ['42?', '(42)', 'the 42', '0042', '77', '10234?', '(10234)', 'the 10234']) assert.equal(resolve(root, query).stdout, `No confident match for "${query}".\n`)
+  assert.equal(resolve(root, '0077').stdout.split('\n')[0], 'Context for work item 0077:')
   assert.deepEqual(answer(root, 'decision', '42'), ['id', 'node:decisions/0042-the-answer.md', 'known as: decision 42'])
+})
+
+test('a number that no work item is named by finds nothing, though a note, a decision, an id and an alias bear it', () => {
+  const root = tree(acme({ 'concepts/43.md': '# 43\n', 'decisions/0043-the-answer.md': '# The answer\n', 'docs/caps.md': '---\nid: 43\n---\n# Caps\n', 'docs/limits.md': '---\naliases: 43\n---\n# Limits\n' }))
+
+  assert.equal(resolve(root, '43').stdout, 'No confident match for "43".\n')
+  assert.equal(resolve(root, '43', '--json').stdout, 'null\n')
+})
+
+test('a work item named by a number is found when it is finished or kept as a note of its own, and not when it has no entry file', () => {
+  const root = tree(acme({ 'work/51/STATE.md': stateOf('51', 'done'), 'work/52.md': '# 52\n', 'work/53/notes/loose.md': '# Loose\n' }))
+
+  assert.deepEqual(rels(resolved(root, '51')), ['work/51/STATE.md'])
+  assert.deepEqual(rels(resolved(root, '52')), ['work/52.md'])
+  assert.equal(resolve(root, '53').stdout, 'No confident match for "53".\n')
+})
+
+test('a work item whose name holds one number and nothing else that counts, such as ab-12, is found by its whole name', () => {
+  const root = tree(smallMap({ 'work/ab-12/STATE.md': stateOf('ab-12'), 'work/7/STATE.md': stateOf('7') }))
+
+  assert.equal(resolve(root, 'AB-12').stdout.split('\n')[0], 'Context for work item ab-12:')
+  assert.equal(resolve(root, '12').stdout, 'No confident match for "12".\n')
+  assert.equal(resolve(root, 'ab-7').stdout, 'No confident match for "ab-7".\n')
 })
 
 const DAEMON = {

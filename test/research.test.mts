@@ -1054,6 +1054,15 @@ test('a research named as a ticket that no work item has answers to its name, an
   assert.equal(run(['resolve', 'PROJ-40'], { cwd: root }).stdout.split('\n')[0], 'Context for research PROJ-40:')
 })
 
+test('a research gives way to a work item of the same number, and answers where that item has no entry file', () => {
+  const root = tree(acme({ 'work/123/STATE.md': '---\nitem: 123\ntitle: Cap the calls\nstatus: active\n---\n# 123\n', 'work/124/notes/loose.md': '# Loose\n' }))
+  research(root, 'new', '123')
+  research(root, 'new', '124')
+
+  assert.equal(run(['resolve', '123'], { cwd: root }).stdout.split('\n')[0], 'Context for work item 123:')
+  assert.equal(run(['resolve', '124'], { cwd: root }).stdout.split('\n')[0], 'Context for research 124:')
+})
+
 test('a research named in digits alone answers to its name, and a number that names nothing still resolves to nothing', () => {
   const root = tree(acme())
   research(root, 'new', '123')

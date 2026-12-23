@@ -2,6 +2,22 @@
 
 Each release of context-central, newest first. The version is the one in `.claude-plugin/plugin.json`, which `plugin.json` at the root carries too from 0.22.0. An installed copy stays on its release until `claude plugin update` finds a newer one under the id it was installed as, `context-central@azamkhanuk` or, for a copy installed before 0.14.0, `context-central@context-central`, or until auto-update does where that is on.
 
+## 0.27.0 - 2026-12-23
+
+`resolve 41` finds the work item named `41`. Until now a number typed alone found no work item by its name, unless it was a work item's ticket or a connection read it as a reference. So a step that was handed such a name could report an item that was there as not found.
+
+- **A work item named by a number.** `resolve 41` answers the work item whose whole name is `41`, in flight or finished, with `--json`, `--absolute` and `--max` as for any other. This is for a number that is no work item's ticket and that no connection reads as a reference: those were answered before, and are answered the same. The number has to be the name as it is written: `41?`, `the 41` and `0041` do not find that item. A note, a decision, an `id` or an alias is still not found by such a number.
+- **A prompt is answered as before.** A number alone that brought up nothing there still does, though a work item is named by it, since a number is how a person picks an option.
+- **A name such as `ab-12`,** whose letters are too few to count as a word, was taken for a number alone too, where no connection reads it as a ticket. `resolve` now finds that work item by its whole name. A prompt that is such a name and nothing more is still given nothing.
+
+What was shown: on macOS the author's plugin `pod`, which runs the steps one after another, took two work items from prep to a local commit on Claude Sonnet 5.6, one named `41` after its ticket `#41` and one named `42` with no ticket. Each step typed the number to `resolve` and was given the item. The tests of 0.26.0, run against this release's code, fail in one place, where they held that `resolve 42` finds nothing. Typed to both releases, the names of the 313 work items in 13 maps of the author's are answered the same: the five that are numbers were found already, since a connection of their map reads such a number as a reference.
+
+For a map that already exists:
+
+- `resolve` of a number lists the work item of that name where it said that there was no confident match, and `--json` prints the item where it printed `null`. The same goes for a name such as `ab-12`.
+- Where a research and a work item are named by one such number, `resolve` gives the work item. Before, it gave neither.
+- Nothing else changes: the hooks add what they added, no file of the map is rewritten, and no setting is new.
+
 ## 0.26.0 - 2026-12-23
 
 Six faults in the commands and the hooks are mended. A prompt is given fewer notes that have nothing to do with it, a pull request or a ticket given by its number alone is read from the right repository or refused, a run of a check can be recorded for a repo that lies outside the map, a live index that has to be cut keeps the work written last, and `research open` tells the sources a research shares with its item.

@@ -119,10 +119,10 @@ const STOP_WORDS = new Set(
   their them then there these they this those too two use very want was way were what when where which who why will with would you your`.split(/\s+/),
 )
 
-export function resolveQuery(estate: Estate, query: string, { max = estate.config.budgets.resolveMax, plainWords = true, weighed = false, itemWords = false, researches = false }: { max?: number; plainWords?: boolean; weighed?: boolean; itemWords?: boolean; researches?: boolean } = {}): Resolution | null {
+export function resolveQuery(estate: Estate, query: string, { max = estate.config.budgets.resolveMax, plainWords = true, weighed = false, itemWords = false, researches = false, numberedItems = false }: { max?: number; plainWords?: boolean; weighed?: boolean; itemWords?: boolean; researches?: boolean; numberedItems?: boolean } = {}): Resolution | null {
   const research = researches ? byResearch(estate, query) : null
   if (research) return research
-  if (numberAlone(estate, query)) return null
+  if (numberAlone(estate, query)) return numberedItems ? byWholeItemName(estate, query, max) : null
   const byText = (behindTheBest: boolean) => (...asked: [Estate, string, number]) => byFreeText(...asked, { weighed, behindTheBest })
   const routes = [byWorkItem, ...(plainWords ? [byItemNameOrTitle] : []), byLink, byRepoName, ...(plainWords ? [byText(false)] : []), ...(itemWords ? [byItemWords] : []), ...(plainWords ? [byIdentifier, byNodeName, byGlossaryTerm, byOneWordIdentifier, byCodeName, byText(true)] : [])]
   for (const route of routes) {
@@ -185,6 +185,11 @@ function numberAlone(estate: Estate, query: string) {
   if (runs.length !== 1 || !DIGITS_ALONE.test(runs[0])) return false
   if (listWorkItems(estate).some(item => item.ticket && wholeWord(item.ticket).test(query))) return false
   return referencesIn([...listed(estate.config.connections), ...holding(estate.unasked, PULL_REQUESTS)], query).length === 0
+}
+
+function byWholeItemName(estate: Estate, query: string, max: number) {
+  const item = findWorkItem(estate, query)
+  return item && itemResolution(estate, item, 'item', max)
 }
 
 function byWorkItem(estate: Estate, query: string, max: number) {
