@@ -262,6 +262,14 @@ test('a repo named with --repo that has other git work trees needs no --folder w
   assert.equal(proof(one, linked, ...passed).stdout, `recorded: solo "./check.sh" exit 0 at ${headOf(one, linked).slice(0, 7)} on work/limit\n`)
 })
 
+test('in a checkout that holds several repos a run with no --folder is taken in the folder of the repo named, and refused at the root and in the folder of another', () => {
+  const map = { '.context-central/estate.json': { contextCentral: 1, name: 'acme', repos: [{ name: 'api', ...CHECKED }, { name: 'web', ...CHECKED }] }, '.context-central/work/PROJ-12/STATE.md': ROOT_LAYOUT['work/PROJ-12/STATE.md'] }
+  const one = made(checkout({ '.gitignore': '.context-central/\n', 'api/app.js': 'export {}\n', 'web/app.js': 'export {}\n', ...map }))
+  workTree(one, join(one.base, 'linked'))
+
+  assert.deepEqual(['api', 'web', '.'].map(dir => proof(one, join(one.main, dir), ...API_PASSED).code), [0, 1, 1])
+})
+
 test('a repo registered as one of the git work trees of a clone has another in the clone itself', () => {
   const one = mapBesideAClone([{ name: 'api', path: '../beside', ...CHECKED }])
   const beside = workTree(one, join(one.base, 'beside'))
@@ -287,6 +295,21 @@ test('the other git work trees of a repo are seen where its git folder is not na
   assert.deepEqual(fromAnotherReposWorkTree, alone)
   assert.deepEqual(proof(one, one.root, ...API_PASSED), refusal(join(one.base, 'apart')))
   assert.equal(proof(one, one.root, ...API_PASSED, '--folder', beside).stdout, `recorded: api "./check.sh" exit 0 at ${headOf(one, beside).slice(0, 7)} on work/limit\n`)
+})
+
+test('a git work tree inside the folder of such a repo is not taken for the repo itself, so a run there needs --folder', () => {
+  const map = { 'estate.json': { contextCentral: 1, name: 'acme', repos: [{ name: 'apart', ...CHECKED }] }, 'work/PROJ-12/STATE.md': ROOT_LAYOUT['work/PROJ-12/STATE.md'] }
+  const one = made(checkout({ 'src/app.js': 'export {}\n' }, 'clone', map))
+  const apart = join(one.base, 'apart')
+  const inside = join(apart, '.worktrees', 'limit')
+  git(one, one.base, 'clone', '-q', '--separate-git-dir', join(one.base, 'apart.store'), one.main, apart)
+  git(one, apart, 'worktree', 'add', '-q', '-b', 'work/limit', inside)
+  git(one, inside, 'commit', '-q', '--allow-empty', '-m', 'second')
+  const passed = ['PROJ-12', '--repo', 'apart', '--check', './check.sh', '--exit', '0']
+
+  assert.equal(proof(one, inside, ...passed).code, 1)
+  assert.equal(proof(one, inside, ...passed, '--folder', '.').stdout, `recorded: apart "./check.sh" exit 0 at ${headOf(one, inside).slice(0, 7)} on work/limit\n`)
+  assert.match(proof(one, join(apart, 'src'), ...passed).stdout, new RegExp(`^recorded: apart "./check.sh" exit 0 at ${headOf(one, apart).slice(0, 7)} on main`))
 })
 
 test('a repo whose checkouts are all git work trees of a bare repository is recorded in the one named, registered as one of them or as the folder that holds them', () => {
@@ -318,6 +341,23 @@ test("the map's own files are no change that was not committed in the folder tha
     assert.equal(from(cwd, one.main), line(one.main, 'main'))
     assert.equal(from(cwd, first), line(first, 'work/limit'))
     assert.equal(from(cwd, second), line(second, 'work/second'))
+  }
+})
+
+test('the same holds where git tracks the map, so that each work tree answers from a copy of its own', () => {
+  for (const layout of [solo({ '.gitignore': '' }), checkout(ROOT_LAYOUT)]) {
+    const one = made(layout)
+    const [first, second] = [workTree(one, join(one.base, 'first')), join(one.base, 'second')]
+    git(one, one.main, 'worktree', 'add', '-q', '-b', 'work/second', second)
+    const state = existsSync(mapOf(one)) ? join('.context-central', 'work', 'PROJ-12', 'STATE.md') : join('work', 'PROJ-12', 'STATE.md')
+    const from = (cwd: string, folder: string) => proof(one, cwd, 'PROJ-12', '--repo', 'solo', '--folder', folder, '--check', './check.sh', '--exit', '0').stdout.trim()
+    for (const dir of [one.main, first, second]) writeFileSync(join(dir, state), `${text(dir, state)}\nMore.\n`)
+
+    for (const cwd of [one.main, first, second]) {
+      for (const [folder, branch] of [[one.main, 'main'], [first, 'work/limit'], [second, 'work/second']]) {
+        assert.equal(from(cwd, folder), `recorded: solo "./check.sh" exit 0 at ${headOf(one, folder).slice(0, 7)} on ${branch}`)
+      }
+    }
   }
 })
 

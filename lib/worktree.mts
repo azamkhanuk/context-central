@@ -57,8 +57,13 @@ export function sameFolderIn(given: string, folder: string, env: Env) {
   return id && root && idOf(resolve(realPathOf(given), itsCommon)) === id ? resolve(root, within) : null
 }
 
+export function sameCheckout(dir: string, folder: string, env: Env) {
+  const [one, other] = [dir, folder].map(place => gitFolders(place, env)[0])
+  return one !== undefined && one === other
+}
+
 export function hasOtherWorkTrees(folder: string, env: Env): boolean | null {
-  const own = gitSays(folder, ['--git-dir', '--git-common-dir'], env).map(dir => idOf(resolve(realPathOf(folder), dir)))
+  const own = gitFolders(folder, env)
   const { status, stdout } = asked(folder, ['worktree', 'list', '--porcelain'], env)
   if (status !== 0) return null
   const linked = [...stdout.matchAll(LISTED_ROOT)].flatMap(([, root]) => adminFolder(root) ?? []).map(idOf)
@@ -142,11 +147,16 @@ function checkoutAbove(start: string) {
   }
 }
 
+function gitFolders(dir: string, env: Env) {
+  return gitSays(dir, ['--git-dir', '--git-common-dir'], env).map(path => idOf(resolve(realPathOf(dir), path)))
+}
+
 function gitSays(dir: string, flags: string[], env: Env) {
   const { status, stdout } = asked(dir, ['rev-parse', ...flags], env)
   return status === 0 ? stdout.split('\n').slice(0, flags.length) : []
 }
 
+// The native call alone gives a short name of Windows, such as RUNNER~1, in full, as git does.
 export function realPathOf(path: string) {
   try {
     return realpathSync.native(path)

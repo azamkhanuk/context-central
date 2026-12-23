@@ -4,7 +4,7 @@ import { PluginError, UsageError } from '../errors.mts'
 import { repoAt, repoFolder, reposNamed, requireEstate } from '../estate.mts'
 import { findWorkItem } from '../nodes.mts'
 import { noAnswerIn, recordRun } from '../proof.mts'
-import { hasOtherWorkTrees, sameFolderIn } from '../worktree.mts'
+import { hasOtherWorkTrees, sameCheckout, sameFolderIn } from '../worktree.mts'
 import type { Io } from '../cli.mts'
 import type { Estate, Repo } from '../estate.mts'
 
@@ -35,7 +35,8 @@ function folderOfRun(estate: Estate, repo: Repo, given: string | undefined, io: 
     if (!same) throw new PluginError(`${there} is in no git work tree of repo ${repo.name}, or git gave no answer there, so nothing was recorded`)
     return same
   }
-  const others = repoAt(estate, io.cwd)?.name !== repo.name && hasOtherWorkTrees(folder, io.env)
+  const runInIt = repoAt(estate, io.cwd)?.name === repo.name && sameCheckout(io.cwd, folder, io.env)
+  const others = !runInIt && hasOtherWorkTrees(folder, io.env)
   if (others === null) throw noAnswerIn(folder)
   if (others) throw new PluginError(`repo ${repo.name} has other git work trees than ${folder}, and nothing says which the check ran in; name that folder with --folder`)
   return folder
