@@ -297,7 +297,7 @@ test('the other git work trees of a repo are seen where its git folder is not na
   assert.equal(proof(one, one.root, ...API_PASSED, '--folder', beside).stdout, `recorded: api "./check.sh" exit 0 at ${headOf(one, beside).slice(0, 7)} on work/limit\n`)
 })
 
-test('a git work tree inside the folder of such a repo is not taken for the repo itself, so a run there needs --folder', () => {
+test('a run in a git work tree inside the folder of such a repo is recorded at the commit of that work tree, and one in a clone inside it as a run of the repo, but not where --repo is given and nothing says which checkout it was', () => {
   const map = { 'estate.json': { contextCentral: 1, name: 'acme', repos: [{ name: 'apart', ...CHECKED }] }, 'work/PROJ-12/STATE.md': ROOT_LAYOUT['work/PROJ-12/STATE.md'] }
   const one = made(checkout({ 'src/app.js': 'export {}\n' }, 'clone', map))
   const apart = join(one.base, 'apart')
@@ -307,9 +307,18 @@ test('a git work tree inside the folder of such a repo is not taken for the repo
   git(one, inside, 'commit', '-q', '--allow-empty', '-m', 'second')
   const passed = ['PROJ-12', '--repo', 'apart', '--check', './check.sh', '--exit', '0']
 
-  assert.equal(proof(one, inside, ...passed).code, 1)
-  assert.equal(proof(one, inside, ...passed, '--folder', '.').stdout, `recorded: apart "./check.sh" exit 0 at ${headOf(one, inside).slice(0, 7)} on work/limit\n`)
-  assert.match(proof(one, join(apart, 'src'), ...passed).stdout, new RegExp(`^recorded: apart "./check.sh" exit 0 at ${headOf(one, apart).slice(0, 7)} on main`))
+  const line = (dir: string, branch: string) => `recorded: apart "./check.sh" exit 0 at ${headOf(one, dir).slice(0, 7)} on ${branch}\n`
+  writeFileSync(join(apart, '.gitignore'), '.worktrees/\nother/\n')
+  git(one, apart, 'add', '.gitignore')
+  git(one, apart, 'commit', '-q', '-m', 'third')
+  git(one, apart, 'clone', '-q', one.main, join(apart, 'other'))
+
+  for (const args of [PASSED, passed, [...passed, '--folder', '.']]) {
+    assert.equal(proof(one, inside, ...args).stdout, line(inside, 'work/limit'))
+    assert.equal(proof(one, join(apart, 'src'), ...args).stdout, line(apart, 'main'))
+  }
+  assert.equal(proof(one, join(apart, 'other'), ...PASSED).stdout, line(apart, 'main'))
+  assert.equal(proof(one, join(apart, 'other'), ...passed).code, 1)
 })
 
 test('a repo whose checkouts are all git work trees of a bare repository is recorded in the one named, registered as one of them or as the folder that holds them', () => {

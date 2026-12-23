@@ -57,13 +57,8 @@ export function sameFolderIn(given: string, folder: string, env: Env) {
   return id && root && idOf(resolve(realPathOf(given), itsCommon)) === id ? resolve(root, within) : null
 }
 
-export function sameCheckout(dir: string, folder: string, env: Env) {
-  const [one, other] = [dir, folder].map(place => gitFolders(place, env)[0])
-  return one !== undefined && one === other
-}
-
 export function hasOtherWorkTrees(folder: string, env: Env): boolean | null {
-  const own = gitFolders(folder, env)
+  const own = gitSays(folder, ['--git-dir', '--git-common-dir'], env).map(path => idOf(resolve(realPathOf(folder), path)))
   const { status, stdout } = asked(folder, ['worktree', 'list', '--porcelain'], env)
   if (status !== 0) return null
   const linked = [...stdout.matchAll(LISTED_ROOT)].flatMap(([, root]) => adminFolder(root) ?? []).map(idOf)
@@ -145,10 +140,6 @@ function checkoutAbove(start: string) {
     if (entry) return { dir, linked: entry.isFile() }
     if (dirname(dir) === dir) return null
   }
-}
-
-function gitFolders(dir: string, env: Env) {
-  return gitSays(dir, ['--git-dir', '--git-common-dir'], env).map(path => idOf(resolve(realPathOf(dir), path)))
 }
 
 function gitSays(dir: string, flags: string[], env: Env) {
