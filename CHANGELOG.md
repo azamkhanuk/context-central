@@ -8,7 +8,7 @@ The plugin needs Node 24.3 or later, where it needed 22.18. Nothing else changes
 
 - **Needs Node 24.3 or later.** On an older Node, 22 among them, a command says so in one line and exits 1, and the hooks stay quiet apart from one message at the start of a session. 24.3 is the first Node 24 that runs TypeScript with no warning. Node 22 is maintained until April 2027: to stay on it, stay on 0.24.1.
 - **Why.** Node 22 strips the types from the plugin's TypeScript at every start, and Node 24 keeps the result. Printing the help took about 90 ms on Node 22.24.0 and 40 to 50 ms on Node 24.3.0, on the one Mac it was measured on, and a hook starts the plugin at every prompt.
-- **The checks** run the tests once on each of Linux, macOS and Windows, with Node 24, where they ran them twice, with Node 22 and 24. The job that shows what a Node too old is told now runs Node 22.
+- **The checks** on GitHub run the tests on Linux and Windows with Node 24, where they ran them on Linux, macOS and Windows with Node 22 and 24. The author works on a Mac and runs the tests there. The plugin supports macOS as before. The job that shows what a Node too old is told now runs Node 22.
 
 What was shown: on macOS every test that runs there passes on Node 24.3.0. Node 22.24.0 and 24.2.0 were each run there too: a command printed the one line, a prompt was given nothing, and a session's start was given the message.
 

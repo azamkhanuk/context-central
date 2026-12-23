@@ -4,7 +4,7 @@ A plugin for Claude Code and, from 0.22.0, the GitHub Copilot command line: a CL
 
 ## Checks
 
-- One test file: `node --test test/<name>.test.mts`. All of them: `npm test`.
+- One test file: `node --test test/<name>.test.mts`. All of them: `npm test`. Run it on a Mac before a merge, since the checks on GitHub have no macOS job.
 - Types: `npm run typecheck`. It must stay clean.
 - Manifests: `claude plugin validate .`. It must pass.
 - Before any push: `node scripts/scan-names.mts <names-file>`. It must exit 0.
@@ -49,7 +49,7 @@ This repository is public-safe. Nothing in it, and no commit message, may name a
 - Test through the CLI as a process: `run()` and `hook()` in `test/helpers.mts`, against a tree made with `acme()` or `makeTree()`. Never import a module under test.
 - Expected values are literals or come from the fixture, never from re-running the code's own logic.
 - A skill or an agent is tested where it meets the CLI: its frontmatter, and each command, flag, setting, file or printed line it names. Its wording is not pinned by a test: what a session does with it is shown by a run.
-- The checks run on Linux, macOS and Windows. Build an expected path with `join`. A test that cannot run on a system is skipped there with its reason, through `notOnWindows` or `onlyOnWindows` in `test/helpers.mts`.
+- The tests run on Linux and Windows on GitHub, and on macOS on the author's machine. Build an expected path with `join`. A test that cannot run on a system is skipped there with its reason, through `notOnWindows` or `onlyOnWindows` in `test/helpers.mts`.
 
 ## Writing
 
