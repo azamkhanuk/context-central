@@ -58,7 +58,7 @@ export function run(args: string[], io: Io) {
   if ([given, values.repo].some(value => value !== undefined && !REFERENCE.test(value))) throw new UsageError('a reference and a repo are each one word that does not start with a dash')
   const { estate, item, sourcesRel } = placeOf(values, 'its ticket or pull request', io)
   const asked = { reference: given ?? ownTicket(estate, item), repo: values.repo }
-  const connection = chosen(estate, kind, typed, asked.reference, values.connection)
+  const connection = chosen(estate, kind, typed, asked, values.connection, io)
   const place = placeOfRead(estate, connection, asked, io)
   const { preset, reading } = readingOf(connection, kind, asked.reference, place)
   const printed = started(preset, reading, connection, place, io)
@@ -111,11 +111,14 @@ function ownTicket(estate: Estate, item: WorkItem | null) {
   return ticket
 }
 
-function chosen(estate: Estate, kind: string, typed: string, reference: string, named: string | undefined) {
+function chosen(estate: Estate, kind: string, typed: string, { reference, repo }: Asked, named: string | undefined, io: Io) {
   const recorded = listed(estate.config.connections)
   if (named !== undefined) return theOneNamed([...recorded, ...estate.unasked], kind, named)
-  const { one, candidates } = chosenAmong({ recorded, unasked: estate.unasked, oldMap: estate.oldMap }, typed, reference)
+  const here = repo === undefined ? repoAt(estate, io.cwd)?.name : isRegistered(estate, repo) ? repo : repo.split('/').at(-1)
+  const { one, candidates, claims } = chosenAmong({ recorded, unasked: estate.unasked, oldMap: estate.oldMap, here: here ?? null }, typed, reference)
   if (one) return one
+  if (repo !== undefined && claims.length > 0) return claims[0]
+  if (claims.length > 0) throw new PluginError(`more than one connection holds ${kind} that ${reference} could be: ${claims.map(claim => claim.name).join(', ')}; run this in the folder of the repo meant, or name one with --connection`)
   if (candidates.length === 0) throw new PluginError(`no connection holds ${kind}`)
   throw new PluginError(`more than one connection holds ${kind}: ${candidates.map(candidate => candidate.name).join(', ')}; name one with --connection`)
 }
@@ -133,13 +136,17 @@ function placeOfRead(estate: Estate, connection: Connection, { reference, repo }
   const numbers = kindOf(connection)?.inARepository
   if (!numbers) return asTyped
   const placed = (name: string) => placeOfRepo(estate, connection, numbers, estate.config.repos.find(registered => registered.name === name)!, io)
-  if (repo !== undefined) return estate.config.repos.some(({ name }) => name === repo) ? placed(repo) : asTyped
+  if (repo !== undefined) return isRegistered(estate, repo) ? placed(repo) : asTyped
   const served = estate.oldMap ? [] : [...new Set(connection.entry.repos)]
   if (served.length === 0 || !numbers.isBare(reference)) return asTyped
   const here = repoAt(estate, io.cwd)?.name
   if (served.length === 1) return placed(served[0])
   if (here !== undefined && served.includes(here)) return placed(here)
   throw new PluginError(`connection ${connection.name} serves more than one repo (${served.join(', ')}), and ${reference} does not say which; run this in the folder of the one meant, name it with --repo, or give the reference as its link or ${numbers.form}`)
+}
+
+function isRegistered(estate: Estate, repo: string) {
+  return estate.config.repos.some(({ name }) => name === repo)
 }
 
 function placeOfRepo(estate: Estate, connection: Connection, numbers: InARepository, repo: Repo, io: Io): Place {

@@ -202,10 +202,48 @@ test('a bare number is read from the one repo its connection names, wherever the
   }
 })
 
+test('where two connections of repos of their own could hold a bare ticket, it is read through the one that serves the repo the command is run in or names with --repo, then through one that names no repos, and is else refused with nothing started', NEEDS_STAND_IN, () => {
+  const github = (repos?: string[]) => ({ holds: 'tickets', preset: 'github', ...(repos ? { repos } : {}) })
+  const holding = (connections: { [name: string]: Json }) => tree(acme({ 'till/README.md': '# till\n', 'work/PROJ-13/STATE.md': '---\nitem: PROJ-13\ntitle: Drop no call\nstatus: active\nticket: "#41"\n---\n# PROJ-13: Drop no call\n' }, { repos: [WEB_KNOWN, { name: 'api', remote: 'git@github.com:acme-shop/api.git' }, TILL], connections }))
+  const [two, three] = [holding({ shop: github(['web']), back: github(['api']) }), holding({ shop: github(['web']), any: github(), back: github(['api']) })]
+  const through = (root: string, from: string, ...args: string[]) => {
+    const gh = stubGh()
+    const result = fetch(join(root, from), gh, ['ticket', ...args, '--check'])
+    assert.equal(result.stderr, '', [from, ...args].join(' '))
+    const words = ghArgs(gh)
+    return [result.stdout.split(' ')[2], words[words.indexOf('--repo') + 1 || words.length]]
+  }
+  const gh = stubGh()
+  const refusal = 'more than one connection holds tickets that #41 could be: shop, back; run this in the folder of the repo meant, or name one with --connection\n'
+
+  for (const root of [two, three]) {
+    assert.deepEqual(through(root, 'api', '#41'), ['back', 'acme-shop/api'])
+    assert.deepEqual(through(root, 'web', '#41'), ['shop', 'acme-shop/storefront'])
+    assert.deepEqual(through(root, 'web', '#41', '--repo', 'api'), ['back', 'acme-shop/api'])
+    assert.deepEqual(through(root, 'web', '#41', '--repo', 'elsewhere/API'), ['back', 'elsewhere/API'])
+    assert.deepEqual(through(root, 'api', '#41', '--connection', 'shop'), ['shop', 'acme-shop/storefront'])
+  }
+  assert.deepEqual(through(three, HERE, '#41'), ['any', undefined])
+  assert.deepEqual(through(two, 'api', '#41', '--repo', 'elsewhere/other'), ['shop', 'elsewhere/other'])
+  for (const from of [HERE, 'till']) {
+    assert.deepEqual(fetch(join(two, from), gh, ['ticket', '#41', '--item', 'PROJ-12']), { code: 1, stdout: '', stderr: `context-central fetch: ${refusal}` }, from)
+    assert.equal(fetch(join(two, from), gh, ['ticket', '--item', 'PROJ-13']).stderr, `context-central fetch: ${refusal}`, from)
+  }
+  assert.deepEqual([existsSync(join(gh, 'args')), existsSync(join(two, 'work/PROJ-13/sources'))], [false, false])
+})
+
 test('a map made before connections reads a bare number as it did, whatever its code host holds under repos', NEEDS_STAND_IN, () => {
   for (const repos of [['acme/web'], ['web'], ['web', 'api'], { web: 1 }, 'web', null]) {
     const root = tree(acme({}, { repos: [WEB_KNOWN, API], codeHost: { type: 'github', repos } }))
     assert.deepEqual(asked(root, HERE, 'pr', '88'), { read: '88', repo: undefined, in: '' }, JSON.stringify(repos))
+  }
+})
+
+test('a map made before connections reads a bare ticket through the tracker it records, wherever the command is run, and reads one that names its repository too, whatever that tracker holds under repos', () => {
+  for (const repos of [['web'], ['acme/web'], [1], { web: 1 }, 'web', null]) {
+    const root = tree(acme({}, { repos: [WEB_KNOWN, API], tracker: { type: 'github', keyPatterns: [], repos, account: 'dana-dev' } }))
+    for (const from of [HERE, 'api']) assert.match(run(['connections', '--ticket', '#41'], { cwd: join(root, from) }).stdout, /as dana-dev/, `${from} ${JSON.stringify(repos)}`)
+    for (const whole of ['acme/web#41', 'https://github.com/acme/web/issues/41']) assert.match(run(['connections', '--ticket', whole], { cwd: root }).stdout, /^github /, `${whole} ${JSON.stringify(repos)}`)
   }
 })
 

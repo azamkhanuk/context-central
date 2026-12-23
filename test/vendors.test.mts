@@ -72,6 +72,31 @@ test('github: of two work items, the one whose ticket is written with as much of
   }
 })
 
+test('github: of two connections with repos of their own, the one asked for by a bare ticket is the one that serves the repo the command is run in, and from outside both neither is named', () => {
+  const connections = { shop: { holds: 'tickets', preset: 'github', repos: ['web'] }, back: { holds: 'tickets', preset: 'github', repos: ['api'] } }
+  const root = tree(makeTree({ 'estate.json': { contextCentral: 1, name: 'acme', repos: [{ name: 'web' }, { name: 'api' }], connections }, 'CLAUDE.md': '# Acme\n', 'web/README.md': '# web\n', 'api/README.md': '# api\n', 'work/first/STATE.md': state('first', 'Theirs', '#41') }))
+  const named = (from: string, ...args: string[]) => run(['connections', ...args], { cwd: join(root, from) })
+
+  for (const args of [['--ticket', '#41'], ['--item', 'first']]) {
+    assert.deepEqual(['web', 'api'].map(from => named(from, ...args).stdout.split(' ')[0]), ['shop', 'back'])
+    assert.deepEqual(named('.', ...args), { code: 1, stdout: '', stderr: 'context-central connections: more than one connection holds tickets that "#41" could be: shop, back; run this in the folder of the repo meant\n' })
+  }
+  assert.equal(named('.', '--ticket', 'acme/api#41').stdout.split(' ')[0], 'back')
+})
+
+test('github: a bare ticket that another vendor claims as well belongs to the connection written first, and an empty list of repos names none', () => {
+  const github = (...repos: string[]) => ({ holds: 'tickets', preset: 'github', repos })
+  const boards = { holds: 'tickets', preset: 'azure-devops', org: 'acme', project: 'Shop' }
+  const holder = (from: string, connections: { [name: string]: Json }) => {
+    const root = tree(makeTree({ 'estate.json': { contextCentral: 1, name: 'acme', repos: [{ name: 'web' }, { name: 'api' }], connections }, 'CLAUDE.md': '# Acme\n', 'web/README.md': '# web\n', 'api/README.md': '# api\n' }))
+    return run(['connections', '--ticket', '#41'], { cwd: join(root, from) }).stdout.split(' ')[0]
+  }
+
+  assert.equal(holder('.', { shop: github('web'), boards }), 'shop')
+  assert.equal(holder('api', { boards, shop: github('web'), back: github('api') }), 'boards')
+  assert.equal(holder('.', { shop: github('web'), any: github() }), 'any')
+})
+
 test('github: a number after a path, an address, a page or a repository of another organisation is no reference', () => {
   const [root, anyones] = [GITHUB, { issues: { holds: 'tickets', preset: 'github' } }].map(connections => withTicket(connections, '#41'))
 

@@ -48,6 +48,7 @@ export interface Held {
   recorded: Connection[]
   unasked: Connection[]
   oldMap: boolean
+  here: string | null
 }
 
 export interface Pinned {
@@ -63,6 +64,12 @@ export interface Choice {
   one: Connection | null
   kind: string
   candidates: Connection[]
+  claims: Connection[]
+}
+
+interface Claim {
+  candidate: Connection
+  repo: string | undefined
 }
 
 interface Candidate {
@@ -146,13 +153,17 @@ export function referenceOf(connections: Connection[], text: string) {
   return referencesIn(connections, whole).find(found => found.at === 0 && found.text.length === whole.length) ?? null
 }
 
-export function chosenAmong({ recorded, unasked, oldMap }: Held, word: string, reference: string): Choice {
+export function chosenAmong({ recorded, unasked, oldMap, here }: Held, word: string, reference: string): Choice {
   const kind = FETCH_WORDS[word]
   const written = holding(recorded, kind)
   const candidates = [...written, ...holding(unasked, kind)]
   const asBefore = candidates.find(candidate => presetNamed(candidate.entry.preset)?.onOldMaps?.unasked)
   const fallback = !oldMap ? only(written) : word === NEW_WORD ? (only(written) ?? asBefore) : (asBefore ?? only(candidates))
-  return { one: claiming(candidates, reference) ?? fallback ?? null, kind, candidates }
+  const claims = claimsOn(candidates, reference)
+  const numbered = oldMap ? [] : claims.filter(({ candidate }) => kindOf(candidate)?.inARepository?.isBare(reference))
+  const saysWhich = numbered.length < 2 || numbered[0] !== claims[0]
+  const claiming = saysWhich ? (servingFirst(claims.filter(({ repo }) => repo !== undefined)) ?? claims[0]?.candidate) : servingFirst(numbered.map(({ candidate }) => ({ candidate, repo: here?.toLowerCase() })))
+  return { one: claiming ?? fallback ?? null, kind, candidates, claims: claims.map(({ candidate }) => candidate) }
 }
 
 export function ticketOf(recorded: Connection[], { id, ticket }: { id: string; ticket: string | null }) {
@@ -164,14 +175,20 @@ export function parametersOf({ entry }: Connection): Entry {
   return Object.fromEntries(Object.entries(entry).filter(([parameter]) => Object.hasOwn(takes, parameter)))
 }
 
-function claiming(candidates: Connection[], reference: string) {
-  const claims = candidates.flatMap(candidate => {
+function claimsOn(candidates: Connection[], reference: string): Claim[] {
+  return candidates.flatMap(candidate => {
     const found = referenceOf([candidate], reference)
     return found ? [{ candidate, repo: found.repo?.toLowerCase() }] : []
   })
-  const inRepo = claims.filter(({ repo }) => repo !== undefined)
-  const serving = inRepo.find(({ candidate, repo }) => candidate.entry.repos?.some(name => name.toLowerCase() === repo))
-  return (serving ?? inRepo.find(({ candidate }) => !candidate.entry.repos) ?? claims[0])?.candidate
+}
+
+function servingFirst(claims: Claim[]) {
+  const serving = claims.find(({ candidate, repo }) => servedBy(candidate).some(name => name.toLowerCase() === repo))
+  return (serving ?? claims.find(({ candidate }) => servedBy(candidate).length === 0))?.candidate
+}
+
+function servedBy({ entry }: Connection) {
+  return Array.isArray(entry.repos) ? entry.repos.filter(name => typeof name === 'string') : []
 }
 
 function only(connections: Connection[]) {
