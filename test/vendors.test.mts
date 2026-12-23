@@ -149,6 +149,14 @@ test('azure-devops: a work item and a pull request are read by number, in the or
   assert.deepEqual(argsOf('az', root, ['pr', 'https://dev.azure.com/acme/Shop/_git/api/pullrequest/89']), ['repos', 'pr', 'show', '--id', '89', '--org', 'https://dev.azure.com/acme', '--output', 'json'])
 })
 
+test('azure-devops: a number belongs to the organisation and to no repository, so it is read with nothing refused however many repos the connection names', NEEDS_STAND_IN, () => {
+  const served = Object.fromEntries(Object.entries(AZURE).map(([name, entry]) => [name, { ...entry, repos: ['api', 'web'] }]))
+  const root = tree(makeTree({ 'estate.json': { contextCentral: 1, name: 'acme', repos: [{ name: 'api' }, { name: 'web' }], connections: served }, 'CLAUDE.md': '# Acme\n' }))
+
+  assert.deepEqual(argsOf('az', root, ['ticket', '4312']), ['boards', 'work-item', 'show', '--id', '4312', '--expand', 'all', '--org', 'https://dev.azure.com/acme', '--output', 'json'])
+  assert.deepEqual(argsOf('az', root, ['pr', '89']), ['repos', 'pr', 'show', '--id', '89', '--org', 'https://dev.azure.com/acme', '--output', 'json'])
+})
+
 test('azure-devops: with no organisation named, the tool is left to its own default', NEEDS_STAND_IN, () => {
   const root = estate({ boards: { holds: 'tickets', preset: 'azure-devops' } })
 

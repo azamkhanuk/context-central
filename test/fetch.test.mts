@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { chmodSync, copyFileSync, existsSync, readdirSync, readFileSync } from 'node:fs'
-import { delimiter, join } from 'node:path'
+import { delimiter, join, relative, sep } from 'node:path'
 import { test } from 'node:test'
-import { EXE_NAMES, NEEDS_STAND_IN, acme, disposable, leftByAWrite, makeTree, run, staleLock } from './helpers.mts'
+import { EXE_NAMES, NEEDS_STAND_IN, SOLO_CONFIG, acme, disposable, leftByAWrite, makeTree, run, solo, staleLock, workTree } from './helpers.mts'
 import type { Env, Json, TreeFiles } from './helpers.mts'
 
 const tree = disposable()
@@ -10,6 +10,7 @@ const tree = disposable()
 const GH_STUB = `#!/bin/sh
 here="\${0%/*}"
 printf '%s\\n' "$@" > "$here/args"
+pwd -P > "$here/folder"
 if [ -n "$GH_STUB_FAIL" ]; then
   printf '%s\\n' "$GH_STUB_FAIL" >&2
   exit 1
@@ -169,6 +170,109 @@ test('a named repository is passed on to gh', NEEDS_STAND_IN, () => {
   fetch(root, gh, ['issue', '41', '--item', 'PROJ-12', '--repo', 'acme/api'])
 
   assert.deepEqual(ghArgs(gh), ['issue', 'view', '41', '--json', 'number,title,state,author,url,body,comments,labels', '--repo', 'acme/api'])
+})
+
+const PR_FIELDS = 'number,title,state,author,baseRefName,headRefName,url,body,files,comments,reviews'
+const [WEB, API, TILL] = ['web', 'api', 'till'].map(name => ({ name }))
+const WEB_KNOWN = { name: 'web', remote: 'git@github.com:acme-shop/storefront.git' }
+const HERE = '.'
+
+function serving(repos: string[] | undefined, registered: Json[] = [WEB, API, TILL], entry: { [key: string]: Json } = {}) {
+  const served = { preset: 'github', ...(repos ? { repos } : {}), ...entry }
+  const files = { 'till/README.md': '# till\n', 'web/src/index.js': 'export {}\n', 'work/PROJ-13/STATE.md': '---\nitem: PROJ-13\ntitle: Drop no call\nstatus: active\nticket: "#41"\n---\n# PROJ-13: Drop no call\n' }
+  return tree(acme(files, { repos: registered, connections: { code: { holds: 'pull-requests', ...served }, issues: { holds: 'tickets', ...served } } }))
+}
+
+function asked(root: string, from: string, ...args: string[]) {
+  const gh = stubGh()
+  const result = fetch(join(root, from), gh, [...args, '--check'])
+  assert.deepEqual([result.code, result.stderr], [0, ''], args.join(' '))
+  const words = ghArgs(gh)
+  return { read: words[2], repo: words[words.indexOf('--repo') + 1 || words.length], in: relative(root, readFileSync(join(gh, 'folder'), 'utf8').trimEnd()).split(sep).join('/') }
+}
+
+test('a bare number is read from the one repo its connection names, wherever the command is run: by the remote recorded for that repo, and with none recorded in its folder', NEEDS_STAND_IN, () => {
+  const [known, unknown] = [serving(['web'], [WEB_KNOWN, API]), serving(['web'])]
+
+  for (const spelling of ['88', '#88', 'GH-88', 'gh-88']) {
+    for (const from of [HERE, 'api']) {
+      assert.deepEqual(asked(known, from, 'pr', spelling), { read: spelling, repo: 'acme-shop/storefront', in: from === HERE ? '' : from }, spelling)
+      assert.deepEqual(asked(unknown, from, 'pr', spelling), { read: spelling, repo: undefined, in: 'web' }, spelling)
+    }
+  }
+})
+
+test('a ticket is read from the repo its connection names as a pull request is, and so is the ticket of an item that is asked for by the item alone', NEEDS_STAND_IN, () => {
+  const [known, unknown] = [serving(['web'], [WEB_KNOWN, API]), serving(['web'])]
+  const gh = stubGh()
+
+  for (const spelling of ['41', '#41', 'GH-41']) assert.deepEqual(asked(known, HERE, 'ticket', spelling), { read: '41', repo: 'acme-shop/storefront', in: '' }, spelling)
+  assert.equal(fetch(unknown, gh, ['ticket', '--item', 'PROJ-13']).code, 0)
+  assert.deepEqual([ghArgs(gh)[2], readFileSync(join(gh, 'folder'), 'utf8')], ['41', `${join(unknown, 'web')}\n`])
+  assert.deepEqual(sources(unknown, 'PROJ-13'), ['01-2026-01-15-ticket-41-full-text.md'])
+})
+
+test('where the connection names several repos a bare number is read from the one the command is run in, and from anywhere else it is refused, with nothing started and nothing saved', NEEDS_STAND_IN, () => {
+  const root = serving(['web', 'api'], [WEB_KNOWN, API, TILL])
+  const refusal = (reference: string) => `context-central fetch: connection code serves more than one repo (web, api), and ${reference} does not say which; run this in the folder of the one meant, name it with --repo, or give the reference as its link or <owner>/<repo>#<number>\n`
+  const gh = stubGh()
+
+  assert.deepEqual(asked(root, 'api', 'pr', '88'), { read: '88', repo: undefined, in: 'api' })
+  assert.deepEqual(asked(root, 'web/src', 'pr', '88'), { read: '88', repo: 'acme-shop/storefront', in: 'web/src' })
+  for (const from of [HERE, 'till']) assert.deepEqual(fetch(join(root, from), gh, ['pr', '#88', '--item', 'PROJ-12']), { code: 1, stdout: '', stderr: refusal('#88') }, from)
+  assert.equal(fetch(root, gh, ['ticket', '--item', 'PROJ-13']).stderr, refusal('#41').replace('connection code', 'connection issues'))
+  assert.equal(existsSync(join(gh, 'args')), false)
+  assert.deepEqual([sources(root), existsSync(join(root, 'work/PROJ-13/sources'))], [['01-2026-01-09-PROJ-12-full-text.md'], false])
+})
+
+test('where the connection names no repo, or none at all in its list, the folder of the command decides, as it does for a reference that is no bare number', NEEDS_STAND_IN, () => {
+  for (const root of [serving(undefined), serving([])]) assert.deepEqual(asked(root, 'till', 'pr', '88'), { read: '88', repo: undefined, in: 'till' })
+  const several = serving(['web', 'api'])
+  const link = 'https://github.com/acme/web/pull/88'
+
+  assert.deepEqual(asked(several, HERE, 'pr', link), { read: link, repo: undefined, in: '' })
+  assert.deepEqual(asked(several, HERE, 'pr', 'feat/limit'), { read: 'feat/limit', repo: undefined, in: '' })
+  assert.deepEqual(asked(several, HERE, 'pr', 'acme/web#88'), { read: '88', repo: 'acme/web', in: '' })
+})
+
+test('--repo takes the name of a registered repo and wins over the repo a reference names, the ones the connection serves and the folder, and any other word is handed on as typed', NEEDS_STAND_IN, () => {
+  const root = serving(['web', 'api'], [WEB_KNOWN, API, TILL], { org: 'acme' })
+
+  for (const [typed, read] of [['88', '88'], ['acme/api#88', '88'], ['elsewhere/api#88', '88'], ['feat/limit', 'feat/limit']]) {
+    assert.deepEqual(asked(root, 'api', 'pr', typed, '--repo', 'web'), { read, repo: 'acme-shop/storefront', in: 'api' }, typed)
+    assert.deepEqual(asked(root, 'api', 'pr', typed, '--repo', 'till'), { read, repo: undefined, in: 'till' }, typed)
+    assert.deepEqual(asked(root, HERE, 'pr', typed, '--repo', 'acme/shop'), { read, repo: 'acme/shop', in: '' }, typed)
+  }
+  assert.deepEqual(asked(root, HERE, 'pr', '88', '--repo', 'shop'), { read: '88', repo: 'shop', in: '' })
+})
+
+test('a remote that the connection cannot read is as none: on another host, on the host of its own that the connection names, or no text', NEEDS_STAND_IN, () => {
+  const inItsFolder = { read: '88', repo: undefined, in: 'web' }
+
+  for (const remote of ['https://code.acme.example/acme/web.git', 7, '']) assert.deepEqual(asked(serving(['web'], [{ name: 'web', remote }]), HERE, 'pr', '88'), inItsFolder, String(remote))
+  assert.deepEqual(asked(serving(['web'], [WEB_KNOWN], { host: 'code.acme.example' }), HERE, 'pr', '88'), inItsFolder)
+  assert.deepEqual(asked(serving(['web'], [WEB_KNOWN], { host: 'github.com' }), HERE, 'pr', '88').repo, 'github.com/acme-shop/storefront')
+})
+
+test('a repo with no remote to read and no folder on this machine is refused before anything is started, and one with a remote needs no folder', NEEDS_STAND_IN, () => {
+  const gone = { name: 'gone', path: 'nowhere/gone' }
+  const root = serving(['gone'], [gone])
+  const gh = stubGh()
+  const refused = { code: 1, stdout: '', stderr: `context-central fetch: repo gone has no remote that connection code can read and no folder at ${join(root, 'nowhere/gone')}; give the reference as its link or <owner>/<repo>#<number>\n` }
+
+  assert.deepEqual(fetch(root, gh, ['pr', '88', '--item', 'PROJ-12']), refused)
+  assert.deepEqual(fetch(root, gh, ['pr', 'acme/web#88', '--repo', 'gone', '--item', 'PROJ-12']), refused)
+  assert.equal(existsSync(join(gh, 'args')), false)
+  assert.equal(asked(serving(['gone'], [{ ...gone, remote: WEB_KNOWN.remote }]), HERE, 'pr', '88').repo, 'acme-shop/storefront')
+})
+
+test('in a linked work tree the folder a bare number is read in is the work tree', NEEDS_STAND_IN, () => {
+  const connections = { code: { holds: 'pull-requests', preset: 'github', repos: ['solo'] } }
+  const one = solo({ '.context-central/estate.json': { ...SOLO_CONFIG, connections } })
+  tree(one.base)
+  const linked = workTree(one, join(one.base, 'linked'))
+
+  assert.deepEqual(asked(linked, 'src', 'pr', '88'), { read: '88', repo: undefined, in: '' })
 })
 
 test('a fetched issue is saved in full and answered with a digest', NEEDS_STAND_IN, () => {

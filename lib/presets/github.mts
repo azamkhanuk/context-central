@@ -1,4 +1,4 @@
-import type { Account, Asked, Entry, Laid, PresetBody, Reading } from '../presets.mts'
+import type { Account, Asked, Entry, InARepository, Laid, PresetBody, Reading } from '../presets.mts'
 
 interface Authored {
   author?: { login?: string } | null
@@ -50,6 +50,15 @@ const LINK = /^[a-z][a-z0-9+.-]*:\/\//i
 const REMOTE = /^(?:[a-z][a-z0-9+.-]*:\/\/)?(?:[^@/\s]+@)?github\.com(?:-[\w-]+)?(?::\d+)?[:/](?<org>[^/]+)\/(?<repo>[^/]+?)(?:\.git)?\/?$/
 const ANY_OWNER = '[\\w-]+'
 const IN_A_REPOSITORY = new RegExp(`^${numberIn(`(?<owner>${ANY_OWNER})`)}$`, 'i')
+const BARE_NUMBER = /^(?:#|GH-)?\d+$/i
+const NUMBERS: InARepository = {
+  isBare: reference => BARE_NUMBER.test(reference),
+  at: (address, entry) => {
+    const found = hostOf(entry) === HOST ? REMOTE.exec(address)?.groups : undefined
+    return found ? fullName(entry, found.org, found.repo) : null
+  },
+  form: '<owner>/<repo>#<number>',
+}
 const PULL_REQUEST: Shape = {
   word: 'pr',
   label: 'PR',
@@ -78,10 +87,12 @@ export default {
     tickets: {
       references: entry => ['#(?<id>\\d+)', 'GH-(?<id>\\d+)', `${repoAt(entry)}/issues/(?<id>\\d+)`, numberIn(ownerIn(entry))],
       read: asked => reading(ISSUE, asked),
+      inARepository: NUMBERS,
     },
     'pull-requests': {
       references: entry => [`${repoAt(entry)}/pull/(?<id>\\d+)`, numberIn(ownerIn(entry))],
       read: asked => reading(PULL_REQUEST, asked),
+      inARepository: NUMBERS,
     },
   },
   remote: address => {
@@ -149,7 +160,7 @@ function literal(text: string) {
 
 function reading(shape: Shape, { reference, id, repo, entry }: Asked): Reading {
   const named = IN_A_REPOSITORY.exec(reference)?.groups
-  const from = repo ?? (named && fullName(entry, named.owner, named.repo))
+  const from = repo === undefined && named ? fullName(entry, named.owner, named.repo) : repo
   return {
     args: [shape.word, 'view', LINK.test(reference) ? reference : (named?.id ?? id), '--json', shape.fields, ...(from ? ['--repo', from] : [])],
     layout: (printed, day) => laid(shape, withLists(JSON.parse(printed) as Fetched), day),
