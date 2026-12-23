@@ -144,7 +144,7 @@ _Avoid_: archive, raw notes, attachments
 **Evidence**: Any file under a work item's `evidence/` folder. The folder is for what was seen and is not text: a screenshot, a recording, an export. The commands count every file there, whatever its kind, and never open one. A note names each.
 _Avoid_: attachments, assets, artefacts
 
-**Live index**: The list of work items in flight, one line each, that the session-start hook puts in context, with one line for the repo the session starts in, where that repo has a note. It is built fresh each time, so it holds nothing that can go stale.
+**Live index**: The list of work items in flight, one line each, that the session-start hook puts in context, with one line for the repo the session starts in, where that repo has a note. Where the list is over its budget it holds the items whose state files were written last, and counts the rest. It is built fresh each time, so it holds nothing that can go stale.
 _Avoid_: status board, in-flight table, dashboard
 
 **Resolver**: The part of the plugin that turns a prompt or query into pointers. It answers for a work item, a link that belongs to a connection, a repo name or free text, and says nothing when it is not confident. Beside its answer it says which ticket named has no work item. On the command line it has one more route, item words: when a query has two or more words of three letters or more that are not stop words, and all of them are in one work item's name and title and in no other's, the answer is that item. Only where none of these answers, it answers for a node's identifier, then a node's name, then a term of the glossary.

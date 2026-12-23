@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { ACME_FILES, ACME_SHOT, REPO, acme, acmeIndex, acmePointers, disposable, hook, makeTree, notOnWindows, run } from './helpers.mts'
+import { ACME_FILES, ACME_SHOT, REPO, acme, acmeIndex, acmePointers, aged, disposable, hook, makeTree, notOnWindows, run } from './helpers.mts'
 import type { Env, Result } from './helpers.mts'
 
 const tree = disposable()
@@ -640,14 +640,6 @@ test('a short prompt that is a term of the glossary is given the glossary, once 
   silent(ask('rate limit'))
   silent(fire('user-prompt-submit', { session_id: 's2', cwd: root, prompt: `${'x1 '.repeat(250)}rate limit` }))
 })
-
-const DAY_MS = 24 * 60 * 60 * 1000
-const TEST_CLOCK = Date.parse('2026-01-15T12:00:00Z')
-
-function aged(path: string, days: number) {
-  const then = new Date(TEST_CLOCK - days * DAY_MS)
-  utimesSync(path, then, then)
-}
 
 const temporary = (temp: string) => ({ TMPDIR: temp, TEMP: temp, TMP: temp })
 const ourFolders = (temp: string) => readdirSync(temp).filter(name => name.startsWith('context-central'))

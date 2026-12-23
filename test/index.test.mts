@@ -1,12 +1,19 @@
 import assert from 'node:assert/strict'
-import { writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { ACME_CONFIG, ACME_CONNECTIONS_LINE, INDEX_CLOSING_LINE, acme, disposable, makeTree, run } from './helpers.mts'
+import { ACME_CONFIG, ACME_CONNECTIONS_LINE, INDEX_CLOSING_LINE, acme, aged, disposable, hook, makeTree, run } from './helpers.mts'
 
 const tree = disposable()
 
 const index = (root: string, ...flags: string[]) => run(['index', ...flags], { cwd: root })
+const statesAged = (root: string, days: { [item: string]: number } = {}) => {
+  for (const item of readdirSync(join(root, 'work'))) {
+    const state = join(root, 'work', item, 'STATE.md')
+    if (existsSync(state)) aged(state, days[item] ?? 30)
+  }
+  return root
+}
 const PORTAL = { 'work/portal-split/STATE.md': '---\ntitle: Split the portal\n---\n# portal-split\n' }
 
 test('the index names the map, the hub and each item in flight with its state file', () => {
@@ -60,13 +67,13 @@ test('a README directly under the work folder is not work in flight', () => {
 })
 
 test('an index over its budget lists what fits and counts the rest', () => {
-  const root = tree(
+  const root = statesAged(tree(
     acme({
       'work/PROJ-13/STATE.md': '# PROJ-13: Cache the gateway\n',
       'work/PROJ-14/STATE.md': '# PROJ-14: Retire the old gateway\n',
       'work/PROJ-15/STATE.md': '# PROJ-15: Log every call\n',
     }),
-  )
+  ))
   const expected = [
     `Context map "Acme estate": ${root}`,
     `Hub: ${join(root, 'CLAUDE.md')}`,
@@ -83,7 +90,7 @@ test('an index over its budget lists what fits and counts the rest', () => {
 
 test('two hundred items in flight stay within the default budget and the rest are counted', () => {
   const items = Object.fromEntries(Array.from({ length: 199 }, (_, at) => [`work/PROJ-${at + 100}/STATE.md`, `# PROJ-${at + 100}: One of a great many items\n`]))
-  const root = tree(acme(items))
+  const root = statesAged(tree(acme(items)))
 
   const lines = index(root, '--absolute').stdout.trimEnd().split('\n')
 
@@ -96,7 +103,7 @@ test('two hundred items in flight stay within the default budget and the rest ar
 
 test('with two hundred items in flight, the count of the rest is two hundred less the rows shown', () => {
   const items = Object.fromEntries(Array.from({ length: 199 }, (_, at) => [`work/PROJ-${at + 100}/STATE.md`, `# PROJ-${at + 100}: One of a great many items\n`]))
-  const root = tree(acme(items))
+  const root = statesAged(tree(acme(items)))
   const expected = [
     `Context map "Acme estate": ${root}`,
     `Hub: ${join(root, 'CLAUDE.md')}`,
@@ -109,6 +116,51 @@ test('with two hundred items in flight, the count of the rest is two hundred les
     INDEX_CLOSING_LINE,
   ].join('\n')
   writeFileSync(join(root, 'estate.json'), JSON.stringify({ ...ACME_CONFIG, budgets: { indexChars: expected.length + 10 } }))
+
+  assert.equal(index(root).stdout, `${expected}\n`)
+})
+
+const THIRTY = Object.fromEntries(Array.from({ length: 29 }, (_, at) => [`work/PROJ-${at + 13}/STATE.md`, `# PROJ-${at + 13}: One of thirty items\n`]))
+const idsIn = (text: string) => text.split('\n').flatMap(line => /^- (\S+) \| /.exec(line)?.slice(1) ?? [])
+
+test('an index that has to be cut keeps the items whose state files were written last, newest first, in the command and in the text a session starts with', () => {
+  const root = statesAged(tree(acme(THIRTY, { budgets: { indexChars: 900 } })), { 'PROJ-41': 0, 'PROJ-20': 1, 'PROJ-33': 2 })
+
+  const text = index(root).stdout
+  const started = JSON.parse(hook('session-start', { session_id: 's1', cwd: root, source: 'startup' }, { env: { CONTEXT_CENTRAL_STATE_DIR: tree(makeTree({})) } }).stdout) as { hookSpecificOutput: { additionalContext: string } }
+
+  assert.deepEqual(idsIn(text).slice(0, 5), ['PROJ-41', 'PROJ-20', 'PROJ-33', 'PROJ-12', 'PROJ-13'])
+  assert.ok(text.length - 1 <= 900)
+  assert.match(text, new RegExp(`^Work in flight \\(30\\):$[^]*^- and ${30 - idsIn(text).length} more: context-central work list$`, 'm'))
+  assert.deepEqual(idsIn(started.hookSpecificOutput.additionalContext).slice(0, 2), ['PROJ-41', 'PROJ-20'])
+})
+
+test('an index that fits is in order of name whenever each item was written, and so are its items as JSON and the list of work, cut or not', () => {
+  const days = { 'PROJ-41': 0, 'PROJ-20': 1 }
+  const inOrder = Array.from({ length: 30 }, (_, at) => `PROJ-${at + 12}`)
+  const fits = statesAged(tree(acme(THIRTY, { budgets: { indexChars: 9000 } })), days)
+  const cut = statesAged(tree(acme(THIRTY, { budgets: { indexChars: 900 } })), days)
+
+  assert.deepEqual(idsIn(index(fits).stdout), inOrder)
+  assert.deepEqual((JSON.parse(index(cut, '--json').stdout) as { items: { id: string }[] }).items.map(({ id }) => id), inOrder)
+  assert.deepEqual((JSON.parse(run(['work', 'list', '--json'], { cwd: cut }).stdout) as { id: string }[]).map(({ id }) => id), inOrder)
+})
+
+test('in an index that has to be cut an item with no state file comes after every one that has one', () => {
+  const written = { 'work/PROJ-13/STATE.md': '# PROJ-13\n', 'work/PROJ-14/STATE.md': '# PROJ-14\n' }
+  const root = statesAged(tree(acme({ 'work/an-idea-that-nobody-has-given-a-state-file/notes/2026-01-02-idea.md': '# An idea\n', ...written })), { 'PROJ-13': 4000 })
+  const expected = [
+    `Context map "Acme estate": ${root}`,
+    `Hub: ${join(root, 'CLAUDE.md')}`,
+    ACME_CONNECTIONS_LINE,
+    'Work in flight (4):',
+    '- PROJ-12 | Rate limit the gateway | work/PROJ-12/STATE.md',
+    '- PROJ-14 | PROJ-14 | work/PROJ-14/STATE.md',
+    '- PROJ-13 | PROJ-13 | work/PROJ-13/STATE.md',
+    '- and 1 more: context-central work list',
+    INDEX_CLOSING_LINE,
+  ].join('\n')
+  writeFileSync(join(root, 'estate.json'), JSON.stringify({ ...ACME_CONFIG, budgets: { indexChars: expected.length } }))
 
   assert.equal(index(root).stdout, `${expected}\n`)
 })
@@ -214,7 +266,7 @@ test('the index as JSON carries the repo the folder is in, or null', () => {
 })
 
 test('the budget drops a work item row before the repo line', () => {
-  const root = tree(acme({ 'work/PROJ-13/STATE.md': '# PROJ-13: Cache the gateway\n' }))
+  const root = statesAged(tree(acme({ 'work/PROJ-13/STATE.md': '# PROJ-13: Cache the gateway\n' })))
   const expected = [
     `Context map "Acme estate": ${root}`,
     `Hub: ${join(root, 'CLAUDE.md')}`,

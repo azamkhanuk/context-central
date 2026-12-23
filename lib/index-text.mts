@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, statSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { listed } from './connections.mts'
 import { draftsDir, waitingIn } from './drafts.mts'
@@ -13,6 +13,8 @@ const LAST_LINE = "A work item's state file records where it stands and what is 
 const HOW_TO_ASK = 'context-central connections says how this machine reaches each.'
 const HOW_A_FILE_IS_WRITTEN = 'From here a file of the map is read and written at the path context-central draft prints for it, and context-central take puts what was written into the map.'
 const CONNECTIONS_CHARS = 400
+
+type IndexItem = ReturnType<typeof indexData>['items'][number]
 
 export interface IndexRepo {
   name: string
@@ -34,11 +36,27 @@ export function buildIndex(estate: Estate, env: Env, { absolute = false, startDi
   const { title, mapDir, hub, repo, items } = indexData(estate, env, { startDir, until })
   const head = [`Context map "${title}": ${mapDir}`, `Hub: ${hub}${existsSync(hub) ? '' : ' (missing)'}`, ...(repo ? [repoLine(repo, absolute)] : []), ...workTreeLines(estate), ...connectionsLine(listed(estate.config.connections))]
   if (items.length === 0) return [...head, 'No work in flight.'].join('\n')
-  const rows = items.map(item => `- ${item.id} | ${item.title} | ${(absolute ? item.path : item.entry) ?? 'no entry file'}${item.proof ? ` | proof: ${item.proof}` : ''}`)
-  const withRows = (shown: number) => [...head, `Work in flight (${rows.length}):`, ...rows.slice(0, shown), ...restRow(rows.length - shown), LAST_LINE].join('\n')
-  let shown = rows.length
-  while (shown > 0 && withRows(shown).length > estate.config.budgets.indexChars) shown -= 1
-  return withRows(shown)
+  const { indexChars } = estate.config.budgets
+  const rowsOf = (listed: IndexItem[]) => listed.map(item => rowOf(item, absolute))
+  const withRows = (rows: string[]) => [...head, `Work in flight (${items.length}):`, ...rows, ...restRow(items.length - rows.length), LAST_LINE].join('\n')
+  const whole = withRows(rowsOf(items))
+  if (whole.length <= indexChars) return whole
+  const kept = rowsOf(lastWrittenFirst(items)).slice(0, -1)
+  while (kept.length > 0 && withRows(kept).length > indexChars) kept.pop()
+  return withRows(kept)
+}
+
+function rowOf({ id, title, entry, path, proof }: IndexItem, absolute: boolean) {
+  return `- ${id} | ${title} | ${(absolute ? path : entry) ?? 'no entry file'}${proof ? ` | proof: ${proof}` : ''}`
+}
+
+function lastWrittenFirst(items: IndexItem[]) {
+  const at = new Map(items.map(item => [item, writtenAt(item.path)]))
+  return items.toSorted((a, b) => at.get(b)! - at.get(a)!)
+}
+
+function writtenAt(path: string | null) {
+  return path === null ? 0 : (statSync(path, { throwIfNoEntry: false })?.mtimeMs ?? 0)
 }
 
 function repoAround(estate: Estate, startDir: string | undefined): IndexRepo | null {
