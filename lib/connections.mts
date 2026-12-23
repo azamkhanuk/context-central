@@ -160,9 +160,10 @@ export function chosenAmong({ recorded, unasked, oldMap, here }: Held, word: str
   const asBefore = candidates.find(candidate => presetNamed(candidate.entry.preset)?.onOldMaps?.unasked)
   const fallback = !oldMap ? only(written) : word === NEW_WORD ? (only(written) ?? asBefore) : (asBefore ?? only(candidates))
   const claims = claimsOn(candidates, reference)
-  const numbered = oldMap ? [] : claims.filter(({ candidate }) => kindOf(candidate)?.inARepository?.isBare(reference))
-  const saysWhich = numbered.length < 2 || numbered[0] !== claims[0]
-  const claiming = saysWhich ? (servingFirst(claims.filter(({ repo }) => repo !== undefined)) ?? claims[0]?.candidate) : servingFirst(numbered.map(({ candidate }) => ({ candidate, repo: here?.toLowerCase() })))
+  const first = claims[0]?.candidate
+  const numbered = oldMap ? [] : candidates.filter(candidate => kindOf(candidate)?.inARepository?.isBare(reference))
+  const byRepo = numbered.length > 1 && (first ? numbered.includes(first) : numbered.length === candidates.length)
+  const claiming = byRepo ? servingHere(numbered, here) : (servingFirst(claims.filter(({ repo }) => repo !== undefined)) ?? first)
   return { one: claiming ?? fallback ?? null, kind, candidates, claims: claims.map(({ candidate }) => candidate) }
 }
 
@@ -184,7 +185,11 @@ function claimsOn(candidates: Connection[], reference: string): Claim[] {
 
 function servingFirst(claims: Claim[]) {
   const serving = claims.find(({ candidate, repo }) => servedBy(candidate).some(name => name.toLowerCase() === repo))
-  return (serving ?? claims.find(({ candidate }) => servedBy(candidate).length === 0))?.candidate
+  return (serving ?? claims.find(({ candidate }) => !candidate.entry.repos))?.candidate
+}
+
+function servingHere(candidates: Connection[], here: string | null) {
+  return servingFirst(candidates.map(candidate => ({ candidate, repo: here?.toLowerCase() }))) ?? candidates.find(candidate => servedBy(candidate).length === 0)
 }
 
 function servedBy({ entry }: Connection) {

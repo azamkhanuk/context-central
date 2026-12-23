@@ -84,14 +84,15 @@ test('github: of two connections with repos of their own, the one asked for by a
   assert.equal(named('.', '--ticket', 'acme/api#41').stdout.split(' ')[0], 'back')
 })
 
-test('github: a bare ticket that another vendor claims as well belongs to the connection written first, and an empty list of repos names none', () => {
+test('github: a bare ticket that another vendor claims as well belongs to the connection written first, and an empty list of repos names none for a bare number and claims no link', () => {
   const github = (...repos: string[]) => ({ holds: 'tickets', preset: 'github', repos })
   const boards = { holds: 'tickets', preset: 'azure-devops', org: 'acme', project: 'Shop' }
-  const holder = (from: string, connections: { [name: string]: Json }) => {
+  const holder = (from: string, connections: { [name: string]: Json }, reference = '#41') => {
     const root = tree(makeTree({ 'estate.json': { contextCentral: 1, name: 'acme', repos: [{ name: 'web' }, { name: 'api' }], connections }, 'CLAUDE.md': '# Acme\n', 'web/README.md': '# web\n', 'api/README.md': '# api\n' }))
-    return run(['connections', '--ticket', '#41'], { cwd: join(root, from) }).stdout.split(' ')[0]
+    return run(['connections', '--ticket', reference], { cwd: join(root, from) }).stdout.split(' ')[0]
   }
 
+  assert.equal(holder('.', { shop: github('web'), any: github() }, 'https://github.com/acme/other/issues/41'), 'shop')
   assert.equal(holder('.', { shop: github('web'), boards }), 'shop')
   assert.equal(holder('api', { boards, shop: github('web'), back: github('api') }), 'boards')
   assert.equal(holder('.', { shop: github('web'), any: github() }), 'any')

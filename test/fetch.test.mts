@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { chmodSync, copyFileSync, existsSync, readdirSync, readFileSync } from 'node:fs'
 import { delimiter, join, relative, sep } from 'node:path'
 import { test } from 'node:test'
-import { EXE_NAMES, NEEDS_STAND_IN, SOLO_CONFIG, acme, disposable, leftByAWrite, makeTree, run, solo, staleLock, workTree } from './helpers.mts'
+import { EXE_NAMES, NEEDS_STAND_IN, SOLO_CONFIG, acme, checkout, disposable, leftByAWrite, makeTree, run, solo, staleLock, workTree } from './helpers.mts'
 import type { Env, Json, TreeFiles } from './helpers.mts'
 
 const tree = disposable()
@@ -232,6 +232,35 @@ test('where two connections of repos of their own could hold a bare ticket, it i
   assert.deepEqual([existsSync(join(gh, 'args')), existsSync(join(two, 'work/PROJ-13/sources'))], [false, false])
 })
 
+test('a number that no connection claims is read through the one that serves the repo at hand where every connection that holds the kind could hold it, and is else refused as before', NEEDS_STAND_IN, () => {
+  for (const [typed, holds] of [['pr', 'pull-requests'], ['ticket', 'tickets']]) {
+    const github = (repos?: string[]) => ({ holds, preset: 'github', ...(repos ? { repos } : {}) })
+    const holding = (connections: { [name: string]: Json }) => tree(acme({ 'till/README.md': '# till\n' }, { repos: [WEB_KNOWN, { name: 'api', remote: 'git@github.com:acme-shop/api.git' }, TILL], connections }))
+    const [two, three] = [holding({ shop: github(['web']), back: github(['api']) }), holding({ shop: github(['web']), any: github(), back: github(['api']) })]
+    const beside = holding({ shop: github(['web']), back: github(['api']), boards: { holds, preset: 'azure-devops', org: 'acme', project: 'Shop' } })
+    const through = (root: string, from: string, ...args: string[]) => {
+      const gh = stubGh()
+      const { stdout, stderr } = fetch(join(root, from), gh, [typed, ...args, '--check'])
+      if (stderr) return stderr
+      const words = ghArgs(gh)
+      return [stdout.split(' ')[2], words[words.indexOf('--repo') + 1 || words.length]]
+    }
+    const refusal = (...names: string[]) => `context-central fetch: more than one connection holds ${holds}: ${names.join(', ')}; name one with --connection\n`
+
+    for (const spelling of typed === 'pr' ? ['88', '#88', 'GH-88'] : ['88']) {
+      for (const root of [two, three]) {
+        assert.deepEqual(through(root, 'api', spelling), ['back', 'acme-shop/api'])
+        assert.deepEqual(through(root, 'web/src', spelling), ['shop', 'acme-shop/storefront'])
+        assert.deepEqual(through(root, 'web', spelling, '--repo', 'api'), ['back', 'acme-shop/api'])
+      }
+      assert.deepEqual(through(three, 'till', spelling), ['any', undefined])
+      for (const from of [HERE, 'till']) assert.equal(through(two, from, spelling), refusal('shop', 'back'))
+      assert.equal(through(beside, 'api', spelling), refusal('shop', 'back', 'boards'))
+    }
+    assert.equal(through(two, 'api', 'feat/limit'), refusal('shop', 'back'))
+  }
+})
+
 test('a map made before connections reads a bare number as it did, whatever its code host holds under repos', NEEDS_STAND_IN, () => {
   for (const repos of [['acme/web'], ['web'], ['web', 'api'], { web: 1 }, 'web', null]) {
     const root = tree(acme({}, { repos: [WEB_KNOWN, API], codeHost: { type: 'github', repos } }))
@@ -239,11 +268,14 @@ test('a map made before connections reads a bare number as it did, whatever its 
   }
 })
 
-test('a map made before connections reads a bare ticket through the tracker it records, wherever the command is run, and reads one that names its repository too, whatever that tracker holds under repos', () => {
-  for (const repos of [['web'], ['acme/web'], [1], { web: 1 }, 'web', null]) {
-    const root = tree(acme({}, { repos: [WEB_KNOWN, API], tracker: { type: 'github', keyPatterns: [], repos, account: 'dana-dev' } }))
+test('a map made before connections reads a bare ticket through the tracker it records, wherever the command is run, and one that names its repository through that tracker only where it lists the repo or no repos are set', () => {
+  for (const [repos, holds] of [[['web'], true], [null, true], [[], false], [['acme/web'], false], [[1], false], [{ web: 1 }, false], ['web', false]] as const) {
+    const root = tree(acme({}, { repos: [WEB_KNOWN, API], tracker: { type: 'github', keyPatterns: [], repos: repos as Json, account: 'dana-dev' } }))
     for (const from of [HERE, 'api']) assert.match(run(['connections', '--ticket', '#41'], { cwd: join(root, from) }).stdout, /as dana-dev/, `${from} ${JSON.stringify(repos)}`)
-    for (const whole of ['acme/web#41', 'https://github.com/acme/web/issues/41']) assert.match(run(['connections', '--ticket', whole], { cwd: root }).stdout, /^github /, `${whole} ${JSON.stringify(repos)}`)
+    for (const whole of ['acme/web#41', 'https://github.com/acme/web/issues/41']) {
+      const { code, stdout } = run(['connections', '--ticket', whole], { cwd: root })
+      assert.deepEqual([code, stdout.includes('as dana-dev')], [0, holds], `${whole} ${JSON.stringify(repos)}`)
+    }
   }
 })
 
@@ -318,6 +350,25 @@ test('in a linked work tree the folder a bare number is read in is the work tree
   const linked = workTree(one, join(one.base, 'linked'))
 
   assert.deepEqual(asked(linked, 'src', 'pr', '88'), { read: '88', repo: undefined, in: '' })
+})
+
+test('from a linked work tree of a repo, beside the map or in it, a bare number is read as from the repo itself, by a connection of several repos and by the one of two that serves it', NEEDS_STAND_IN, () => {
+  const serves = (holds: string, ...repos: string[]) => ({ holds, preset: 'github', repos })
+  const connections = { code: serves('pull-requests', 'web', 'api'), shop: serves('tickets', 'web'), back: serves('tickets', 'api') }
+  const settings = { contextCentral: 1, name: 'acme', repos: [WEB_KNOWN, { name: 'api', remote: 'git@github.com:acme-shop/api.git' }], connections }
+  const one = checkout({ 'README.md': '# api\n' }, 'acme/api', { 'acme/estate.json': settings, 'acme/CLAUDE.md': '# Acme\n', 'acme/web/README.md': '# web\n' })
+  tree(one.base)
+
+  for (const [path, branch] of [['api-beside', 'work/one'], ['acme/api-inside', 'work/two']]) {
+    const linked = workTree(one, join(one.base, path), branch)
+    for (const [typed, reference, name] of [['pr', '88', 'code'], ['ticket', '#41', 'back']]) {
+      const gh = stubGh()
+      const read = fetch(linked, gh, [typed, reference, '--check'])
+      assert.equal(read.stdout.split(' ')[2], name, `${path} ${read.stderr}`)
+      assert.equal(ghArgs(gh).at(ghArgs(gh).indexOf('--repo') + 1), 'acme-shop/api')
+    }
+    assert.equal(run(['connections', '--ticket', '#41'], { cwd: linked }).stdout.split(' ')[0], 'back')
+  }
 })
 
 test('a fetched issue is saved in full and answered with a digest', NEEDS_STAND_IN, () => {
