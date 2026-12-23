@@ -663,6 +663,12 @@ test('a note or a term that is the whole of a query is given before a note that 
   assert.deepEqual(rels(resolved(tree(acme(others)), 'billing', 'retries')), ['docs/money.md'])
 })
 
+test('a word in the title that the head of a note gives names the note as a word in a heading does', () => {
+  const root = tree(acme({ 'work/PROJ-12/notes/n1.md': `---\ntitle: Billing retries ledger monthly\n---\n# Notes\n\n${four('billing', 'retries', 'ledger', 'monthly')}`, 'docs/billing.md': `# Billing retries\n\n${four('billing', 'retries')}` }))
+
+  assert.deepEqual(rels(resolved(root, 'billing', 'retries', 'ledger', 'monthly')), ['docs/billing.md', 'work/PROJ-12/notes/n1.md'])
+})
+
 test('one matched word is not a confident match', () => {
   const root = tree(acme({ 'concepts/billing-retries.md': BILLING_NOTE }))
 

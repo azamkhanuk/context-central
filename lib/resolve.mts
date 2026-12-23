@@ -1,6 +1,6 @@
 import { readFileSync, statSync } from 'node:fs'
 import { join, posix, relative, resolve as resolvePath, sep } from 'node:path'
-import { PULL_REQUESTS, TICKETS, holding, isLink, listed, referenceOf, referencesIn, sameReference } from './connections.mts'
+import { PULL_REQUESTS, TICKETS, holding, isLink, listed, referenceOf, referencesIn, sameReference, writtenAsFar } from './connections.mts'
 import { standardsFiles } from './estate.mts'
 import { glossaryPath, glossaryTerms } from './glossary.mts'
 import { fileAt, findWorkItem, hubPath, isDeep, listNodes, listWorkItems, readNode, workItemIds } from './nodes.mts'
@@ -45,6 +45,7 @@ export interface Unanswered {
 interface Profile {
   rel: string
   names: string[][]
+  titled: Set<string>
   name: Set<string>
   heading: Set<string>
   prose: Map<string, number>
@@ -487,12 +488,12 @@ function profile(node: Node): Profile {
   const heading = new Set(wordsOf((body.match(HEADING_LINE) ?? []).join(' ')))
   const prose = new Map<string, number>()
   for (const word of wordsOf(body.replace(HEADING_LINE, ''))) prose.set(word, (prose.get(word) ?? 0) + 1)
-  return { rel: node.rel, names: namesOf(node, data.title, body), name, heading, prose, all: new Set([...name, ...heading, ...prose.keys()]) }
+  return { rel: node.rel, names: namesOf(node, data.title, body), titled: new Set([...name, ...wordsOf(data.title ?? '')]), name, heading, prose, all: new Set([...name, ...heading, ...prose.keys()]) }
 }
 
 function scoreNote(note: Profile, asked: Asked[]): Scored {
   const matched = asked
-    .map(({ word, weight }) => ({ word, weight, named: note.name.has(word) || note.heading.has(word), score: (note.name.has(word) ? NAME_SCORE : 0) + (note.heading.has(word) ? HEADING_SCORE : 0) + Math.min(BODY_CAP, note.prose.get(word) ?? 0) }))
+    .map(({ word, weight }) => ({ word, weight, named: note.titled.has(word) || note.heading.has(word), score: (note.name.has(word) ? NAME_SCORE : 0) + (note.heading.has(word) ? HEADING_SCORE : 0) + Math.min(BODY_CAP, note.prose.get(word) ?? 0) }))
     .filter(({ score }) => score > 0)
   return {
     rel: note.rel,
@@ -540,14 +541,18 @@ function namesIn(estate: Estate, query: string) {
 }
 
 function answerer(estate: Estate, tickets: Connection[], ids: string[]) {
-  let own: { id: string; reference: Reference | null }[] | null = null
+  let own: { id: string; reference: Reference }[] | null = null
   return (reference: Reference) => {
     const written = reference.text.toLowerCase()
     if (ids.includes(written)) return written
     own ??= listWorkItems(estate)
       .filter(item => item.entry)
-      .map(item => ({ id: item.id.toLowerCase(), reference: referenceOf(tickets, item.ticket ?? item.id) }))
-    return own.find(item => item.reference !== null && sameReference(item.reference, reference))?.id ?? null
+      .flatMap(item => {
+        const ticket = referenceOf(tickets, item.ticket ?? item.id)
+        return ticket ? [{ id: item.id.toLowerCase(), reference: ticket }] : []
+      })
+    const answers = own.filter(item => sameReference(item.reference, reference))
+    return (answers.find(item => writtenAsFar(item.reference, reference)) ?? answers[0])?.id ?? null
   }
 }
 

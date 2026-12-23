@@ -182,6 +182,10 @@ export function sameReference(a: Reference, b: Reference) {
   return a.connection.name === b.connection.name && a.id.toLowerCase() === b.id.toLowerCase() && mayBeOne(a.owner, b.owner) && mayBeOne(a.repo, b.repo)
 }
 
+export function writtenAsFar(a: Reference, b: Reference) {
+  return (a.owner === null) === (b.owner === null) && (a.repo === null) === (b.repo === null)
+}
+
 function mayBeOne(a: string | null, b: string | null) {
   return a === null || b === null || a.toLowerCase() === b.toLowerCase()
 }

@@ -34,7 +34,7 @@ function argsOf(program: string, root: string, args: string[]) {
 
 const GITHUB = { issues: { holds: 'tickets', preset: 'github', org: 'acme' }, code: { holds: 'pull-requests', preset: 'github', org: 'acme' } }
 
-for (const spelling of ['#41', 'GH-41', 'gh-41', 'https://github.com/acme/api/issues/41', 'acme/api#41', '(Acme/api#41)']) {
+for (const spelling of ['#41', 'GH-41', 'gh-41', 'https://github.com/acme/api/issues/41', 'acme/api#41', '(Acme/api#41)', '"acme/api#41"', '`acme/api#41`', '*acme/api#41*', '[acme/api#41]']) {
   test(`github: ${spelling} names issue 41`, () => {
     assert.equal(first(withTicket(GITHUB, '#41'), `look at ${spelling} please`), FOUND)
   })
@@ -60,10 +60,22 @@ test('github: with no organisation named, a repository is told from one of the s
   assert.equal(first(root, 'look at another/web#41 please'), 'another/web#41 reads as a ticket of connection issues. No work item answers to it.')
 })
 
+test('github: of two work items, the one whose ticket is written with as much of its repository as the reference is the one that answers', () => {
+  const connections: Json[] = [{ issues: { holds: 'tickets', preset: 'github' } }, GITHUB]
+  for (const held of connections) {
+    const pair = (one: string, other: string) => estate(held, { 'work/alpha/STATE.md': state('alpha', 'Theirs', one, 'In flight.'), 'work/later/STATE.md': state('later', 'Ours', other, 'In flight.') })
+    const [bareFirst, wholeFirst] = [pair('#41', 'acme/web#41'), pair('acme/web#41', '#41')]
+
+    for (const text of ['acme/web#41', 'https://github.com/acme/web/issues/41']) assert.deepEqual([bareFirst, wholeFirst].map(root => answer(root, `look at ${text} please`)?.item), ['later', 'alpha'], text)
+    assert.deepEqual([bareFirst, wholeFirst].map(root => answer(root, 'look at #41 please')?.item), ['alpha', 'later'])
+    assert.deepEqual([bareFirst, wholeFirst].map(root => answer(root, 'look at acme/till#41 please')?.item), ['alpha', 'later'])
+  }
+})
+
 test('github: a number after a path, an address, a page or a repository of another organisation is no reference', () => {
   const [root, anyones] = [GITHUB, { issues: { holds: 'tickets', preset: 'github' } }].map(connections => withTicket(connections, '#41'))
 
-  for (const text of ['docs/page.md#41', 'docs/PAGE.MD#41', 'acme/shop/till#41', './acme/till#41', 'https://acme.example/acme/till#41', 'git@acme.example:acme/till#41']) {
+  for (const text of ['docs/page.md#41', 'docs/PAGE.MD#41', 'acme/shop/till#41', './acme/till#41', 'https://acme.example/acme/till#41', 'git@acme.example:acme/till#41', 'https://acme.example/My%20Files/till#41', 'https://acme.example/?q=acme/till#41', 'src/routes/+acme/till#41', 'docs/naïacme/till#41', 'a;acme/till#41', 'a,acme/till#41']) {
     for (const asked of [root, anyones]) assert.equal(first(asked, `look at ${text} please`), 'No confident match for "look at ' + text + ' please".', text)
   }
   assert.equal(first(root, 'look at elsewhere/till#41 please'), 'No confident match for "look at elsewhere/till#41 please".')

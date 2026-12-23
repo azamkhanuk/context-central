@@ -151,7 +151,7 @@ function ownerIn({ org }: Entry) {
 }
 
 function numberIn(owner: string) {
-  return `(?<![\\w./:@~\\\\-])${owner}/(?<repo>[\\w.-]+)(?<!\\.md)#(?<id>\\d+)`
+  return `(?<=^|[\\s([{<"'\`“‘*|])${owner}/(?<repo>[\\w.-]+)(?<!\\.md)#(?<id>\\d+)`
 }
 
 function literal(text: string) {
