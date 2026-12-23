@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type { Env } from './cli.mts'
 
@@ -46,6 +46,17 @@ export function checkoutsUnder(dir: string) {
   return namesIn(dir)
     .filter(name => entryAt(join(dir, name))?.isDirectory() && entryAt(join(dir, name, GIT)) && !linkedWorkTree(join(dir, name)))
     .sort()
+}
+
+export function sameFolderIn(given: string, folder: string, env: Env) {
+  const [there, here] = [given, folder].map(dir => placeInCheckout(dir, env))
+  const common = here && idOf(here.common)
+  return there && common && idOf(there.common) === common ? resolve(there.root, here.within) : null
+}
+
+export function otherCheckouts(folder: string) {
+  const here = checkoutAround(realPathOf(folder))
+  return here?.main ? [here.main, ...workTreesOf(here.main)].filter(root => idOf(root) !== idOf(here.root)) : []
 }
 
 export function workTreesOf(main: string) {
@@ -121,6 +132,20 @@ function checkoutAbove(start: string) {
     const entry = entryAt(join(dir, GIT))
     if (entry) return { dir, linked: entry.isFile() }
     if (dirname(dir) === dir) return null
+  }
+}
+
+function placeInCheckout(dir: string, env: Env) {
+  const { status, stdout } = asked(dir, ['rev-parse', '--git-common-dir', '--show-toplevel', '--show-prefix'], env)
+  const [common, root, within] = (stdout ?? '').split('\n')
+  return status === 0 && common && root ? { common: resolve(realPathOf(dir), common), root, within } : null
+}
+
+function realPathOf(path: string) {
+  try {
+    return realpathSync(path)
+  } catch {
+    return path
   }
 }
 

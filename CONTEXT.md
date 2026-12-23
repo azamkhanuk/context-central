@@ -228,7 +228,7 @@ _Avoid_: complete run, real run
 **Trial run**: A paid run of one case in one arm, once, made before a full run to show what only the host can.
 _Avoid_: smoke run, dry run
 
-**Proof record**: A work item's record of the recorded checks run for it, `proof.jsonl` in its folder: for each run the repo, the check as it is recorded, what it exited with, the commit and the branch, whether anything was uncommitted, the date and the system. One command, `context-central proof`, writes it, from the repo's folder or for a repo named with `--repo`, taking the exit code on the session's word and reading the rest itself, and `lint`, `doctor`, the live index and `work done` read it.
+**Proof record**: A work item's record of the recorded checks run for it, `proof.jsonl` in its folder: for each run the repo, the check as it is recorded, what it exited with, the commit and the branch, whether anything was uncommitted, the date and the system. One command, `context-central proof`, writes it, from the repo's folder, or for a repo named with `--repo` in the folder named with `--folder`, taking the exit code on the session's word and reading the rest itself, and `lint`, `doctor`, the live index and `work done` read it.
 _Avoid_: test report, score, status badge
 
 **Proof**: What an item's proof record shows of a commit. It is whole for a repo when every check that repo records exited 0, with nothing uncommitted, on the same code as the head of the branch it ran on; otherwise a check has no run, a run was made on uncommitted changes, a run is older than the head, or a check is red at the head. The readers say which and stop nothing.

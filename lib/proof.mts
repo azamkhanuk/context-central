@@ -59,9 +59,8 @@ const ROW_WORDS: Record<Lack, string> = { 'no run': 'no run recorded', uncommitt
 const judged = new Map<string, Unproven[]>()
 const gaveNoAnswer = new Set<string>()
 
-export function recordRun(estate: Estate, item: WorkItem, repo: Repo, check: string, exit: number, env: Env): Run {
+export function recordRun(estate: Estate, item: WorkItem, repo: Repo, folder: string, check: string, exit: number, env: Env): Run {
   const dirRel = folderToSaveIn(estate, item)
-  const folder = repoFolder(estate, repo)
   const head = headOf(folder, env)
   const changed = head && asked(folder, ['status', '--porcelain', '--untracked-files=normal', '--', '.', ...mapsOwnFiles(estate, folder)], env)
   if (!head || !changed || changed.status !== 0) throw new PluginError(`git gave no answer in ${folder}, so nothing was recorded`)

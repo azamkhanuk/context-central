@@ -203,6 +203,67 @@ test('a repo named with --repo is the one recorded, whichever repo the command i
   assert.deepEqual(runsIn(one.root, RECORD).map(({ repo }) => repo), ['api'])
 })
 
+test('a run in a git work tree of a repo beside the map, or behind a link, is recorded at the commit and the branch of that work tree with --folder, given whole or from the folder of the command, and any folder below it', () => {
+  const one = mapBesideAClone()
+  const inside = workTree(one, join(one.main, '.worktrees', 'limit'))
+  git(one, inside, 'commit', '-q', '--allow-empty', '-m', 'second')
+  mkdirSync(join(inside, 'src', 'deep'))
+  const line = (repo: string, more = '') => `recorded: ${repo} "./check.sh" exit 0 at ${headOf(one, inside).slice(0, 7)} on work/limit${more}\n`
+
+  for (const repo of ['api', 'linked']) {
+    for (const folder of [inside, join(inside, 'src', 'deep'), '../clone/.worktrees/limit', 'linked/.worktrees/limit']) {
+      assert.deepEqual(proof(one, one.root, 'PROJ-12', '--repo', repo, '--folder', folder, '--check', './check.sh', '--exit', '0'), { code: 0, stdout: line(repo), stderr: '' }, `${repo} ${folder}`)
+    }
+  }
+  writeFileSync(join(inside, 'src/new.js'), '')
+  assert.equal(proof(one, one.root, ...API_PASSED, '--folder', inside).stdout, line('api', ', with changes not committed'))
+  assert.notEqual(headOf(one, inside), headOf(one))
+})
+
+test('a repo registered as a folder below its checkout, by its path or by a link, is looked at in the same folder of the work tree that --folder names', () => {
+  const map = { 'map/estate.json': { contextCentral: 1, name: 'acme', repos: [{ name: 'api', path: '../clone/api', ...CHECKED }, { name: 'link', ...CHECKED }] }, 'map/work/PROJ-12/STATE.md': ROOT_LAYOUT['work/PROJ-12/STATE.md'] }
+  const one = made(checkout({ 'api/app.js': 'export {}\n', 'web/app.js': 'export {}\n' }, 'clone', map))
+  const linked = workTree(one, join(one.base, 'linked'))
+  writeFileSync(join(linked, 'web/app.js'), 'export const changed = true\n')
+  symlinkSync(join(one.main, 'api'), join(one.base, 'map', 'link'), 'junction')
+  const recorded = (repo = 'api') => proof(one, join(one.base, 'map'), 'PROJ-12', '--repo', repo, '--folder', linked, '--check', './check.sh', '--exit', '0').stdout
+
+  const [beside, through] = [recorded(), recorded('link')]
+  writeFileSync(join(linked, 'api/app.js'), 'export const changed = true\n')
+
+  assert.equal(beside, `recorded: api "./check.sh" exit 0 at ${headOf(one, linked).slice(0, 7)} on work/limit\n`)
+  assert.equal(through, beside.replace('api', 'link'))
+  assert.equal(recorded(), `recorded: api "./check.sh" exit 0 at ${headOf(one, linked).slice(0, 7)} on work/limit, with changes not committed\n`)
+})
+
+test('where a repo named with --repo has other git work trees, a run with no --folder is refused, from the map as from another repo, and one made in the repo itself is not', () => {
+  const one = mapBesideAClone()
+  const refusal = (folder: string) => ({ code: 1, stdout: '', stderr: `context-central proof: repo api has other git work trees than ${folder}, and nothing says which the check ran in; name that folder with --folder\n` })
+  const beside = workTree(one, join(one.base, 'beside'))
+
+  assert.deepEqual(proof(one, one.root, ...API_PASSED), refusal(one.main))
+  assert.deepEqual(proof(one, join(one.root, 'web'), ...API_PASSED), refusal(one.main))
+  assert.equal(proof(one, one.root, 'PROJ-12', '--repo', 'linked', '--check', './check.sh', '--exit', '0').code, 1)
+  assert.equal(existsSync(join(one.root, RECORD)), false)
+  assert.equal(proof(one, one.root, ...API_PASSED, '--folder', one.main).stdout, `recorded: api "./check.sh" exit 0 at ${headOf(one).slice(0, 7)} on main\n`)
+  git(one, one.main, 'worktree', 'remove', beside)
+  assert.equal(proof(one, one.root, ...API_PASSED).code, 0)
+})
+
+test('a folder after --folder that is not there, is no checkout or is of another repository is refused, --folder with no --repo is wrong usage, and nothing is recorded', () => {
+  const one = mapBesideAClone()
+  const other = join(one.base, 'other')
+  mkdirSync(other)
+  git(one, other, 'init', '-q', '-b', 'main')
+  git(one, other, 'commit', '-q', '--allow-empty', '-m', 'first')
+
+  for (const folder of [other, join(one.root, 'web'), join(one.base, 'nowhere')]) {
+    assert.deepEqual(proof(one, one.root, ...API_PASSED, '--folder', folder), { code: 1, stdout: '', stderr: `context-central proof: ${folder} is in no git work tree of repo api, or git gave no answer there, so nothing was recorded\n` })
+  }
+  assert.equal(proof(one, one.main, ...PASSED, '--folder', one.main).code, 2)
+  assert.equal(existsSync(join(one.root, RECORD)), false)
+})
+
 test('in a linked work tree a run of a repo named with --repo is of the folder that standards says its checks run from', () => {
   const one = made(solo())
   const linked = workTree(one, join(one.base, 'linked'))
@@ -239,7 +300,7 @@ test('no item, no check, no exit code or a second word is wrong usage', () => {
   const one = made(solo())
 
   for (const args of [[], ['--check', './check.sh', '--exit', '0'], ['PROJ-12', '--exit', '0'], ['PROJ-12', '--check', './check.sh'], ['PROJ-12', 'PROJ-13', '--check', './check.sh', '--exit', '0']]) {
-    assert.deepEqual(proof(one, one.main, ...args), { code: 2, stdout: '', stderr: 'context-central proof: expected: proof <item> [--repo <name>] --check "<check>" --exit <code>\n' }, args.join(' '))
+    assert.deepEqual(proof(one, one.main, ...args), { code: 2, stdout: '', stderr: 'context-central proof: expected: proof <item> [--repo <name> [--folder <folder>]] --check "<check>" --exit <code>\n' }, args.join(' '))
   }
   assert.equal(existsSync(join(mapOf(one), RECORD)), false)
 })

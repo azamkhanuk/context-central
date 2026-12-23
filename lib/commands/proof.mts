@@ -1,18 +1,21 @@
+import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { PluginError, UsageError } from '../errors.mts'
-import { repoAt, reposNamed, requireEstate } from '../estate.mts'
+import { repoAt, repoFolder, reposNamed, requireEstate } from '../estate.mts'
 import { findWorkItem } from '../nodes.mts'
 import { recordRun } from '../proof.mts'
+import { otherCheckouts, sameFolderIn } from '../worktree.mts'
 import type { Io } from '../cli.mts'
-import type { Estate } from '../estate.mts'
+import type { Estate, Repo } from '../estate.mts'
 
-export const summary = 'Record what a recorded check exited with, for a work item: proof <item> [--repo <name>] --check "<check>" --exit <code>'
+export const summary = 'Record what a recorded check exited with, for a work item: proof <item> [--repo <name> [--folder <folder>]] --check "<check>" --exit <code>'
 
 const WHOLE_NUMBER = /^\d+$/
 
 export function run(args: string[], io: Io) {
-  const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { repo: { type: 'string' }, check: { type: 'string' }, exit: { type: 'string' } } })
-  if (positionals.length !== 1 || values.check === undefined || values.exit === undefined) throw new UsageError('expected: proof <item> [--repo <name>] --check "<check>" --exit <code>')
+  const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { repo: { type: 'string' }, folder: { type: 'string' }, check: { type: 'string' }, exit: { type: 'string' } } })
+  const folderAlone = values.folder !== undefined && values.repo === undefined
+  if (positionals.length !== 1 || values.check === undefined || values.exit === undefined || folderAlone) throw new UsageError('expected: proof <item> [--repo <name> [--folder <folder>]] --check "<check>" --exit <code>')
   if (!WHOLE_NUMBER.test(values.exit) || !Number.isSafeInteger(Number(values.exit))) throw new UsageError('--exit takes what the check exited with, a whole number of 0 or more')
   const estate = requireEstate(io)
   const item = findWorkItem(estate, positionals[0])
@@ -20,8 +23,20 @@ export function run(args: string[], io: Io) {
   const repo = values.repo === undefined ? repoAround(estate, io.cwd) : reposNamed(estate, values.repo)[0]
   const recorded = repo.checks ?? []
   if (!recorded.includes(values.check)) throw new PluginError(`repo ${repo.name} records no check "${values.check}". Its checks: ${recorded.map(check => `"${check}"`).join(', ') || 'none'}`)
-  const made = recordRun(estate, item, repo, values.check, Number(values.exit), io.env)
+  const made = recordRun(estate, item, repo, folderOfRun(estate, repo, values.folder, io), values.check, Number(values.exit), io.env)
   io.out(`recorded: ${made.repo} "${made.check}" exit ${made.exit} at ${made.commit.slice(0, 7)} on ${made.branch ?? 'no branch'}${made.dirty ? ', with changes not committed' : ''}`)
+}
+
+function folderOfRun(estate: Estate, repo: Repo, given: string | undefined, io: Io) {
+  const folder = repoFolder(estate, repo)
+  if (given !== undefined) {
+    const there = resolve(io.cwd, given)
+    const same = sameFolderIn(there, folder, io.env)
+    if (!same) throw new PluginError(`${there} is in no git work tree of repo ${repo.name}, or git gave no answer there, so nothing was recorded`)
+    return same
+  }
+  if (repoAt(estate, io.cwd)?.name !== repo.name && otherCheckouts(folder).length > 0) throw new PluginError(`repo ${repo.name} has other git work trees than ${folder}, and nothing says which the check ran in; name that folder with --folder`)
+  return folder
 }
 
 function repoAround(estate: Estate, dir: string) {
