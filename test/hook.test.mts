@@ -423,6 +423,13 @@ test('a short prompt is matched on its words', () => {
   assert.ok(context(result).includes(join(root, 'concepts/billing-cycle.md')), context(result))
 })
 
+test('a chat prompt whose everyday words a note holds in its prose alone is met with silence', () => {
+  const said = ['write', 'answer', 'plain', 'words', 'keep', 'short'].flatMap(word => [word, word, word, word]).join(' ')
+  const root = tree(acme({ 'docs/house-style.md': `# House style\n\n${said}.\n` }))
+
+  silent(fire('user-prompt-submit', { session_id: 's1', cwd: root, prompt: 'thanks, now write the answer in plain words and keep it short' }))
+})
+
 test('a long pasted prompt is not matched on its words', () => {
   const root = tree(acme(BILLING))
 

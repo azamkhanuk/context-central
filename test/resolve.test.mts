@@ -632,6 +632,27 @@ test('every note that clears the bar is returned, best first, and the key lists 
   assert.equal(resolution.label, '"billing retries"')
 })
 
+const four = (...words: string[]) => `${words.flatMap(word => [word, word, word, word]).join(' ')}.\n`
+
+test('a note that holds the words of a query in its prose alone is not given, however often it says them, and one that has one of them in its name or in a heading is', () => {
+  const said = four('billing', 'retries', 'ledger', 'monthly')
+  const query = ['billing', 'retries', 'ledger', 'monthly']
+  const only = (path: string, text: string) => resolved(tree(acme({ [path]: text })), ...query)
+
+  assert.equal(only('docs/payments.md', `# Payments\n\n${said}`), null)
+  assert.deepEqual(rels(only('docs/payments.md', `# Payments\n\n## The ledger\n\n${said}`)), ['docs/payments.md'])
+  assert.deepEqual(rels(only('docs/ledger.md', `# Payments\n\n${said}`)), ['docs/ledger.md'])
+})
+
+test('a note that answers is given though another scores higher that has none of the words in its name or a heading', () => {
+  const root = tree(acme({ 'docs/payments.md': `# Payments\n\n${four('billing', 'retries', 'ledger', 'monthly')}`, 'concepts/retries.md': '# Trying again\n\nBilling is tried again, and billing is logged.\n' }))
+
+  const resolution = resolved(root, 'billing', 'retries', 'ledger', 'monthly')
+
+  assert.deepEqual(resolution.pointers.map(({ rel, why }) => [rel, why]), [['concepts/retries.md', 'matches: billing, retries']])
+  assert.equal(resolution.more, 0)
+})
+
 test('one matched word is not a confident match', () => {
   const root = tree(acme({ 'concepts/billing-retries.md': BILLING_NOTE }))
 

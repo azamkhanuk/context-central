@@ -21,7 +21,7 @@ The hook adds pointers when the prompt names something the map knows. Claude Cod
 1. a work item, by any spelling of its ticket or by name, or else by its name written with spaces or its title word for word
 2. a link that belongs to a connection: the work item that mentions it, or else the note of the repository it names
 3. a registered repository name
-4. free text that matches a node on at least two words with a clear score
+4. free text that matches a node on at least two words with a clear score, one of them in the node's name or in one of its headings
 5. a node's identifier: the `id` in its frontmatter or one of its `aliases`, written on one line with commas between them, or for a numbered node its kind and its number, as in "decision 7"
 6. a node's name: its file name or its title, when that is the whole of the prompt's counted words
 7. a term of the glossary, when that is the whole of the prompt's counted words

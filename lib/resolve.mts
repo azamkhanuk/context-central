@@ -60,6 +60,7 @@ interface Known {
 interface Scored {
   rel: string
   score: number
+  named: boolean
   matched: string[]
 }
 
@@ -260,9 +261,12 @@ function byFreeText(estate: Estate, query: string, max: number) {
     .filter(node => !node.rel.startsWith('log/'))
     .map(profile)
   const words = asked.filter(word => !common(notes, word))
-  const scored = notes.map(note => scoreNote(note, words)).sort((a, b) => b.score - a.score)
-  if (scored.length === 0 || !confident(scored[0])) return null
-  const passing = scored.filter(confident).map(found => pointer(estate, found.rel, `matches: ${found.matched.join(', ')}`))
+  const passing = notes
+    .map(note => scoreNote(note, words))
+    .filter(confident)
+    .sort((a, b) => b.score - a.score)
+    .map(found => pointer(estate, found.rel, `matches: ${found.matched.join(', ')}`))
+  if (passing.length === 0) return null
   const pointers = passing.slice(0, max)
   return resolution({ by: 'text', key: `text:${pointers.map(found => found.rel).join(',')}`, label: `"${brief(query)}"`, pointers, more: passing.length - pointers.length })
 }
@@ -456,11 +460,11 @@ function profile(node: Node): Profile {
 
 function scoreNote(note: Profile, words: string[]): Scored {
   const scores = words.map(word => (note.name.has(word) ? NAME_SCORE : 0) + (note.heading.has(word) ? HEADING_SCORE : 0) + Math.min(BODY_CAP, note.prose.get(word) ?? 0))
-  return { rel: note.rel, score: scores.reduce((sum, score) => sum + score, 0), matched: words.filter((_, at) => scores[at] > 0) }
+  return { rel: note.rel, score: scores.reduce((sum, score) => sum + score, 0), named: words.some(word => note.name.has(word) || note.heading.has(word)), matched: words.filter((_, at) => scores[at] > 0) }
 }
 
 function confident(found: Scored) {
-  return found.score >= MIN_SCORE && found.matched.length >= MIN_WORDS
+  return found.score >= MIN_SCORE && found.matched.length >= MIN_WORDS && found.named
 }
 
 function wordsOf(text: string): string[] {
