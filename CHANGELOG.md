@@ -2,6 +2,34 @@
 
 Each release of context-central, newest first. The version is the one in `.claude-plugin/plugin.json`, which `plugin.json` at the root carries too from 0.22.0. An installed copy stays on its release until `claude plugin update` finds a newer one under the id it was installed as, `context-central@azamkhanuk` or, for a copy installed before 0.14.0, `context-central@context-central`, or until auto-update does where that is on.
 
+## 0.26.0 - 2026-12-23
+
+Six faults in the commands and the hooks are mended. A prompt is given fewer notes that have nothing to do with it, a pull request or a ticket given by its number alone is read from the right repository or refused, a run of a check can be recorded for a repo that lies outside the map, a live index that has to be cut keeps the work written last, and `research open` tells the sources a research shares with its item.
+
+- **Matching a prompt by its words.** Two rules are new. A note answers only where one of the words matched is in its name or in a heading, for a prompt and for `resolve` alike: before, a long note could answer on words in its prose alone. And in a prompt a word counts for less the more notes hold it: whole where up to eight notes do, nothing where more than four in ten do, and in between by how many. So the everyday words of a chat, such as "write", "plain" and "keep", seldom bring up a note. `resolve` counts every word whole as before, since a query is typed to find something.
+- **A note that answers is no longer hidden.** The words of a query were held against the best note first, and where that one failed nothing was given, though others passed. Those are now given. So `resolve` answers some queries it had no match for.
+- **A bare number, such as `fetch pr 88`,** is read from the repo the connection names under `repos`. Where it names several, it is the one the command is run in, and from anywhere else `fetch` starts nothing and says which repos it could be. The repository is the one the repo's `remote` in the settings gives, and with none recorded there that the preset can read, the program is started in the repo's folder. Before, the program was started wherever the command was run, and where that was a repository of its own, such as the map's, it read the pull request of that number there, or found none. Where the connection names no repo, nothing changes. This holds for `fetch ticket` too, and for GitHub alone of the presets: in the others a number belongs to no repository.
+- **`acme/web#88`** is now a reference of a connection on GitHub: `fetch` reads number 88 of that repository, and a prompt or a query that holds it finds the work item of that ticket. Before, `fetch pr` took it for the name of a branch. At the end of a path or an address, and after a name that ends in `.md`, it is no reference.
+- **`fetch --repo`** takes the name of a registered repo. Any other word is handed to the program as before.
+- **`proof <item> --repo <name>`** records a run for the repo named, from any folder the map answers for. A repo that lies beside the map, or that a link in the map leads to, does not find the map from its own folder, so until now a build there left no proof. The implement and checkpoint skills say to use it there, and the refusal of `proof` names it.
+- **The live index** keeps the items whose state files were written last, newest first, where the list does not fit in `budgets.indexChars`. Before, it kept the first by name. A list that fits is in order of name as before.
+- **`research open`** says, for a research with a work item, how many of the item's saved sources the research links and which number each of the two folders takes next: `sources: none saved, 21 linked from PROJ-12; the next is 01, and 22 in PROJ-12`. Before, a research whose sources all sat with its item read as one with none. `--json` has them under `sources.item`.
+- **A `Stopped` line of a research's log** is read with no dash before it too.
+- **The page on the map** says who commits the month's log where several sessions write it.
+
+What was shown: the two rules for a prompt were measured on 1,342 past prompts of the author's, over 13 maps, by running both releases on them. 0.25.0 gave notes for 735 of them, 3,603 notes in all, of which the session went on to open 151. This release gives notes for 185, 384 in all, and 54 were opened. With the same prompts typed to `resolve`, 790 are answered, where 0.25.0 answered 735. On macOS, with `gh` 2.108.0, both releases were asked for one pull request from a folder that is a clone of another repository: 0.25.0 looked for it in the other, and this release read it, by `--repo` with the repo's name, by `owner/repo#number` and by its number alone with the repo's `remote` recorded. A connection with a `host` of its own was tried against a stand-in alone. The tests of 0.25.0, run against this release's code, fail only where they pin what this section says has changed.
+
+For a map that already exists:
+
+- A prompt is given far fewer notes. Now and then one is given a note where it was given none, since a note that answers is no longer hidden. Naming the work, a repo, a link, or a note by its name or title works as before.
+- A query typed to `resolve` whose words a note holds in its prose alone no longer finds that note. Some queries that had no confident match now have one.
+- `fetch pr 88` and `fetch ticket 41` exit 1 and read nothing where the connection is on GitHub, names several repos under `repos`, and the command is run in none of them. Where the connection names one repo, the number is read from that repo wherever the command is run. A repo that has no `remote` the preset can read and no folder on the machine is refused too. The link, `owner/repo#number` and `--repo` each work from anywhere.
+- Where a repo's `remote` is a fork, a bare number is asked of the fork. In that repo's folder `gh` alone asks the repository it was forked from, as `fetch` did there before.
+- A live index that is cut lists other items than before, in another order. `index --json` and `work list` are as they were.
+- The `sources:` line of `research open` is longer for a research with a work item, and a research whose log has a `Stopped` line with no dash now reads as stopped.
+- The line `proof` prints from a folder in no registered repo ends in other words, and its usage line names `--repo`.
+- Nothing else changes: no file of the map is rewritten, and no setting is new.
+
 ## 0.25.0 - 2026-12-22
 
 The plugin needs Node 24.3 or later, where it needed 22.18. Nothing else changes in what the commands, the hooks, the skills or the agents do.

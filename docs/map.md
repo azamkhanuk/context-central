@@ -30,6 +30,7 @@ There are two layouts:
   web/ api/ ...        the checkouts, registered in estate.json
 ```
 
+- The month's log is one file that every session adds its lines to. Where the map is kept in git, whichever session commits next commits the lines the others have added too.
 - A work item is named by a ticket key (`PROJ-12`) or a plain name (`portal-split`). Its state file can carry its ticket, so a plain name still answers to `#41`.
 - Nodes link to each other with wiki links (`[[concepts/gateway]]`) or relative Markdown links.
 - A node may sit in a folder below its kind, to any depth: `note --new docs/runbooks/month-end` makes one. A decision and a standards note take no folder.
