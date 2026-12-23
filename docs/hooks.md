@@ -53,7 +53,7 @@ The hook shows a notice to the person, not to the model. If Claude Code reports 
 - the folder is outside the estate, under a `leftAlone` entry, or not a registered repo or node folder
 - the prompt matches nothing with confidence
 - the prompt names a research: `resolve` answers a research by its name for the command alone, and the hooks point at no file of one
-- the prompt is a number alone, though a work item is named by it: `resolve` answers that one for the command alone too
+- the prompt is a number alone, as the routes above have it, though a work item is named by it: `resolve` answers that one for the command alone too
 - the same answer was already delivered in this session
 - the prompt is the host's own text, a background task's notification or an agent's report, which begins `<task-notification>` or `<agent-message`: it gets no pointers and the session record is left as it was
 

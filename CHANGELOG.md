@@ -4,13 +4,13 @@ Each release of context-central, newest first. The version is the one in `.claud
 
 ## 0.27.0 - 2026-12-23
 
-`resolve 41` finds the work item named `41`. Until now a number typed alone found no work item by its name, so a step that was handed such a name could report an item that was there as not found.
+`resolve 41` finds the work item named `41`. Until now a number typed alone found no work item by its name, unless it was a work item's ticket or a connection read it as a reference. So a step that was handed such a name could report an item that was there as not found.
 
 - **A work item named by a number.** `resolve 41` answers the work item whose whole name is `41`, in flight or finished, with `--json`, `--absolute` and `--max` as for any other. The number has to be the name as it is written: `41?`, `the 41` and `0041` do not find that item. A note, a decision, an `id` or an alias is still not found by a number alone.
-- **A prompt is answered as before.** One that is a number alone is given nothing, though a work item is named by it, since a number is how a person picks an option.
+- **A prompt is answered as before.** A number alone that brought up nothing there still does, though a work item is named by it, since a number is how a person picks an option.
 - **A name such as `ab-12`,** whose letters are too few to count as a word, was taken for a number alone too, where no connection reads it as a ticket. `resolve` now finds that work item by its whole name. A prompt that is such a name and nothing more is still given nothing.
 
-What was shown: on macOS the author's plugin `pod`, which runs the steps one after another, took two work items from prep to a local commit on Claude Sonnet 5.6, one named `41` after its ticket `#41` and one named `42` with no ticket. Each step typed the number to `resolve` and was given the item. The tests of 0.26.0, run against this release's code, fail in one place, where they held that `resolve 42` finds nothing. Typed to both releases, the names of the 313 work items in 13 maps of the author's, none of them a number, are answered the same.
+What was shown: on macOS the author's plugin `pod`, which runs the steps one after another, took two work items from prep to a local commit on Claude Sonnet 5.6, one named `41` after its ticket `#41` and one named `42` with no ticket. Each step typed the number to `resolve` and was given the item. The tests of 0.26.0, run against this release's code, fail in one place, where they held that `resolve 42` finds nothing. Typed to both releases, the names of the 313 work items in 13 maps of the author's are answered the same: the five that are numbers were found already, since a connection of their map reads such a number as a reference.
 
 For a map that already exists:
 
