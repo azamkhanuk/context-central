@@ -125,7 +125,7 @@ function userPromptSubmit(estate: Estate, input: HookInput, env: Env): HookAnswe
   const short = input.prompt.length <= estate.config.budgets.hookTextChars
   const session = loadSession(env, input.session_id)
   touchSession(env, input.session_id)
-  const found = resolveQuery(estate, input.prompt, { plainWords: short })
+  const found = resolveQuery(estate, input.prompt, { plainWords: short, weighed: true })
   const resolution = found ? undelivered(found, session.delivered) : []
   const unanswered = short ? unansweredIn(estate, input.prompt, session.delivered) : []
   if (resolution.length + unanswered.length === 0) return null

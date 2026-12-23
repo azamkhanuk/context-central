@@ -21,7 +21,7 @@ The hook adds pointers when the prompt names something the map knows. Claude Cod
 1. a work item, by any spelling of its ticket or by name, or else by its name written with spaces or its title word for word
 2. a link that belongs to a connection: the work item that mentions it, or else the note of the repository it names
 3. a registered repository name
-4. free text that matches a node on at least two words with a clear score, one of them in the node's name or in one of its headings
+4. free text that matches a node on at least two words with a clear score, one of them in the node's name or in one of its headings, where a word counts for less the more notes hold it
 5. a node's identifier: the `id` in its frontmatter or one of its `aliases`, written on one line with commas between them, or for a numbered node its kind and its number, as in "decision 7"
 6. a node's name: its file name or its title, when that is the whole of the prompt's counted words
 7. a term of the glossary, when that is the whole of the prompt's counted words
@@ -33,10 +33,13 @@ The pointers are a short list of paths with sizes and a reason each, plus a coun
 
 When a prompt names a ticket that no work item answers to, the hook adds one line saying so and which connection it reads as. A bare number is never reported, a reference is reported once per session, and three are reported at most.
 
-Two limits:
+At route 4 a word that more than four notes in ten hold counts for nothing, as the everyday words of a chat do. Any other counts whole where up to eight notes hold it, and for less the more notes hold it past that, down to nothing at four in ten. In a map of up to twenty-two notes no word lies between the two.
+
+Three limits:
 
 - A prompt longer than `budgets.hookTextChars` (600 characters) is matched only on work item tickets and names, links and repo names. It is not matched on its words, a title or a name written with spaces, nor on an identifier, a node's name, a term or a code name, and no ticket without a work item is reported: a pasted log or diff would match those by chance.
 - On the command line `resolve` has one more route after free text: when two or more words of the query all sit in the name and title of one work item, and of no other, the answer is that item. The hook never uses it. Routes 5 to 8 come after it there.
+- `resolve` counts each word of free text whole, however many notes hold it, since a query is typed to find a note. So it can find a note for words that bring up none as a prompt.
 
 ## When a large session resumes with an expired cache
 

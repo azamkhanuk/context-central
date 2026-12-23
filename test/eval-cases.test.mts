@@ -417,7 +417,6 @@ test('sentence-with-a-date: the prompt is one sentence with a date in it, and th
   assert.deepEqual(listedIn(answer), [
     join(root, 'decisions', '0005-keep-an-export-file-longer.md'),
     join(root, 'decisions', '0004-keep-an-export-file.md'),
-    join(root, 'work', 'export-audit', 'STATE.md'),
   ])
 })
 
