@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { LOCK, NEEDS_STAND_IN, SOLO_CONFIG, SOLO_FILES, acme, checkout, disposable, git, makeTree, notOnWindows, run, solo, standIns, together, workTree } from './helpers.mts'
-import type { Checkout, Env, TreeFiles } from './helpers.mts'
+import type { Checkout, Env, Json, TreeFiles } from './helpers.mts'
 
 type Run = { repo: string, check: string, exit: number, commit: string, branch: string | null, dirty: boolean, date: string, system: string }
 
@@ -19,6 +19,17 @@ const ROOT_LAYOUT = {
   'glossary.md': '# Glossary\n',
   'src/app.js': 'export {}\n',
   'work/PROJ-12/STATE.md': '---\nitem: PROJ-12\ntitle: Rate limit the gateway\nstatus: active\n---\n# PROJ-12: Rate limit the gateway\n',
+}
+
+const CHECKED = { checks: ['./check.sh'] }
+const API_PASSED = ['PROJ-12', '--repo', 'api', '--check', './check.sh', '--exit', '0']
+
+function mapBesideAClone(repos: Json[] = [{ name: 'api', path: '../clone', ...CHECKED }, { name: 'linked', ...CHECKED }, { name: 'web' }]) {
+  const map = { 'map/estate.json': { contextCentral: 1, name: 'acme', repos }, 'map/web/README.md': '# web\n', 'map/work/PROJ-12/STATE.md': ROOT_LAYOUT['work/PROJ-12/STATE.md'] }
+  const one = made(checkout({ 'src/app.js': 'export {}\n' }, 'clone', map))
+  const root = join(one.base, 'map')
+  symlinkSync(one.main, join(root, 'linked'), 'junction')
+  return { ...one, root }
 }
 
 const A_FOLDER_NOBODY_WRITES = process.getuid?.() === 0 ? { skip: 'root writes to a folder whatever its mode' } : notOnWindows('a folder is made read-only by its mode, which Windows does not hold a write to')
@@ -166,16 +177,69 @@ test('an item that is not there, a folder in no registered repo and a folder no 
   const bare = tree(makeTree({}))
 
   assert.deepEqual(proof(one, one.main, 'PROJ-99', '--check', './check.sh', '--exit', '0'), { code: 1, stdout: '', stderr: 'context-central proof: no work item "PROJ-99"\n' })
-  assert.deepEqual(run(['proof', ...PASSED], { cwd: estate }), { code: 1, stdout: '', stderr: `context-central proof: ${estate} is in no registered repo, so there is no recorded check to record; run this from the repo's folder\n` })
+  assert.deepEqual(run(['proof', ...PASSED], { cwd: estate }), { code: 1, stdout: '', stderr: `context-central proof: ${estate} is in no registered repo, so there is no recorded check to record; run this from the repo's folder, or name the repo with --repo\n` })
   assert.equal(run(['proof', ...PASSED], { cwd: bare }).code, 1)
   assert.match(run(['proof', ...PASSED], { cwd: bare }).stderr, /^context-central proof: no context map found from /)
+})
+
+test("a run is recorded from the map's folder for a repo named with --repo, one registered beside the map as one that a link in the map leads to, with the commit, the branch and the changes of that repo", () => {
+  const one = mapBesideAClone()
+
+  const beside = proof(one, one.root, ...API_PASSED)
+  git(one, one.main, 'checkout', '-q', '-b', 'work/limit')
+  writeFileSync(join(one.main, 'src/app.js'), 'export const changed = true\n')
+  const linked = proof(one, one.root, 'PROJ-12', '--repo', 'linked', '--check', './check.sh', '--exit', '1')
+
+  assert.deepEqual(beside, { code: 0, stdout: `recorded: api "./check.sh" exit 0 at ${headOf(one).slice(0, 7)} on main\n`, stderr: '' })
+  assert.deepEqual(linked, { code: 0, stdout: `recorded: linked "./check.sh" exit 1 at ${headOf(one).slice(0, 7)} on work/limit, with changes not committed\n`, stderr: '' })
+  assert.deepEqual(runsIn(one.root, RECORD), [aRun(headOf(one), { repo: 'api' }), aRun(headOf(one), { repo: 'linked', exit: 1, branch: 'work/limit', dirty: true })])
+})
+
+test('a repo named with --repo is the one recorded, whichever repo the command is run in', () => {
+  const one = mapBesideAClone()
+
+  assert.equal(proof(one, join(one.root, 'web'), ...API_PASSED).code, 0)
+
+  assert.deepEqual(runsIn(one.root, RECORD).map(({ repo }) => repo), ['api'])
+})
+
+test('in a linked work tree a run of a repo named with --repo is of the folder that standards says its checks run from', () => {
+  const one = made(solo())
+  const linked = workTree(one, join(one.base, 'linked'))
+  git(one, linked, 'commit', '-q', '--allow-empty', '-m', 'second')
+
+  const [{ root }] = JSON.parse(run(['standards', 'solo', '--json'], { cwd: linked, env: one.env }).stdout) as { root: string }[]
+  const result = proof(one, linked, 'PROJ-12', '--repo', 'solo', '--check', './check.sh', '--exit', '0')
+
+  assert.equal(root, linked)
+  assert.equal(result.stdout, `recorded: solo "./check.sh" exit 0 at ${headOf(one, linked).slice(0, 7)} on work/limit\n`)
+  assert.notEqual(headOf(one, linked), headOf(one))
+})
+
+test('a name after --repo that is no registered repo is refused with the repos there are, a run in no repo names those that record a check, and nothing is recorded', () => {
+  const one = mapBesideAClone()
+  const refusal = (name: string) => ({ code: 1, stdout: '', stderr: `context-central proof: no repo "${name}" in this estate. Its repos: api, linked, web.\n` })
+
+  assert.deepEqual(proof(one, one.root, 'PROJ-12', '--repo', 'apy', '--check', './check.sh', '--exit', '0'), refusal('apy'))
+  assert.deepEqual(proof(one, one.root, 'PROJ-12', '--repo=', '--check', './check.sh', '--exit', '0'), refusal(''))
+  assert.deepEqual(proof(one, one.root, 'PROJ-12', '--repo', 'web', '--check', './check.sh', '--exit', '0'), { code: 1, stdout: '', stderr: 'context-central proof: repo web records no check "./check.sh". Its checks: none\n' })
+  assert.deepEqual(proof(one, one.root, ...PASSED), { code: 1, stdout: '', stderr: `context-central proof: ${one.root} is in no registered repo, so there is no recorded check to record; run this from the repo's folder, or name the repo with --repo: api, linked\n` })
+  assert.equal(existsSync(join(one.root, RECORD)), false)
+})
+
+test('a repo named with --repo whose folder is missing or is no checkout is not recorded, and the command says where git gave no answer', () => {
+  const one = mapBesideAClone([{ name: 'gone', path: '../nowhere', ...CHECKED }, { name: 'web', ...CHECKED }])
+
+  assert.deepEqual(proof(one, one.root, 'PROJ-12', '--repo', 'gone', '--check', './check.sh', '--exit', '0'), { code: 1, stdout: '', stderr: NO_ANSWER(join(one.base, 'nowhere')) })
+  assert.deepEqual(proof(one, one.root, 'PROJ-12', '--repo', 'web', '--check', './check.sh', '--exit', '0'), { code: 1, stdout: '', stderr: NO_ANSWER(join(one.root, 'web')) })
+  assert.equal(existsSync(join(one.root, RECORD)), false)
 })
 
 test('no item, no check, no exit code or a second word is wrong usage', () => {
   const one = made(solo())
 
   for (const args of [[], ['--check', './check.sh', '--exit', '0'], ['PROJ-12', '--exit', '0'], ['PROJ-12', '--check', './check.sh'], ['PROJ-12', 'PROJ-13', '--check', './check.sh', '--exit', '0']]) {
-    assert.deepEqual(proof(one, one.main, ...args), { code: 2, stdout: '', stderr: 'context-central proof: expected: proof <item> --check "<check>" --exit <code>\n' }, args.join(' '))
+    assert.deepEqual(proof(one, one.main, ...args), { code: 2, stdout: '', stderr: 'context-central proof: expected: proof <item> [--repo <name>] --check "<check>" --exit <code>\n' }, args.join(' '))
   }
   assert.equal(existsSync(join(mapOf(one), RECORD)), false)
 })

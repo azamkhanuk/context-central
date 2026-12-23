@@ -40,7 +40,7 @@ const FLAGS: Record<string, string[]> = {
   standards: ['json'],
   draft: [],
   take: ['over'],
-  proof: ['check', 'exit'],
+  proof: ['repo', 'check', 'exit'],
   research: ['title', 'item', 'json', 'without', 'reading'],
 }
 const STATE_PARTS = ['Where it stands', 'Done', 'Next', 'Blocked', 'Standing traps', 'Where the detail lives']
