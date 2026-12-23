@@ -34,7 +34,7 @@ function argsOf(program: string, root: string, args: string[]) {
 
 const GITHUB = { issues: { holds: 'tickets', preset: 'github', org: 'acme' }, code: { holds: 'pull-requests', preset: 'github', org: 'acme' } }
 
-for (const spelling of ['#41', 'GH-41', 'gh-41', 'https://github.com/acme/api/issues/41']) {
+for (const spelling of ['#41', 'GH-41', 'gh-41', 'https://github.com/acme/api/issues/41', 'acme/api#41', '(Acme/api#41)']) {
   test(`github: ${spelling} names issue 41`, () => {
     assert.equal(first(withTicket(GITHUB, '#41'), `look at ${spelling} please`), FOUND)
   })
@@ -42,6 +42,25 @@ for (const spelling of ['#41', 'GH-41', 'gh-41', 'https://github.com/acme/api/is
 
 test('github: an issue link under another organisation is not a reference of the connection', () => {
   assert.equal(answer(withTicket(GITHUB, '#41'), 'https://github.com/elsewhere/api/issues/41')?.by, 'repo')
+})
+
+test('github: a number with its repository is the issue of that repository alone, and one that no work item answers to is said to be a ticket', () => {
+  const root = withTicket(GITHUB, 'acme/shop#41')
+
+  assert.equal(first(root, 'look at acme/shop#41 please'), FOUND)
+  assert.equal(first(root, 'look at https://github.com/acme/shop/issues/41 please'), FOUND)
+  assert.equal(first(root, 'look at #41 please'), FOUND)
+  assert.equal(first(root, 'look at acme/till#41 please'), 'acme/till#41 reads as a ticket of connection issues. No work item answers to it.')
+})
+
+test('github: a number after a path, an address, a page or a repository of another organisation is no reference', () => {
+  const [root, anyones] = [GITHUB, { issues: { holds: 'tickets', preset: 'github' } }].map(connections => withTicket(connections, '#41'))
+
+  for (const text of ['docs/page.md#41', 'docs/PAGE.MD#41', 'acme/shop/till#41', './acme/till#41', 'https://acme.example/acme/till#41', 'git@acme.example:acme/till#41']) {
+    for (const asked of [root, anyones]) assert.equal(first(asked, `look at ${text} please`), 'No confident match for "look at ' + text + ' please".', text)
+  }
+  assert.equal(first(root, 'look at elsewhere/till#41 please'), 'No confident match for "look at elsewhere/till#41 please".')
+  assert.equal(first(anyones, 'look at elsewhere/till#41 please'), FOUND)
 })
 
 test('github: a pull request link finds the work item that mentions it, and else the note of its repo', () => {
@@ -70,6 +89,20 @@ test('github: a link is handed over whole, since it carries its repository, and 
   assert.deepEqual(argsOf('gh', root, ['ticket', 'https://github.com/acme/api/issues/41']).slice(0, 3), ['issue', 'view', 'https://github.com/acme/api/issues/41'])
   assert.deepEqual(argsOf('gh', root, ['pr', 'feat/limit']).slice(0, 3), ['pr', 'view', 'feat/limit'])
   assert.deepEqual(argsOf('gh', root, ['pr', 'https://github.com/acme/api/pull/7']), ['pr', 'view', 'https://github.com/acme/api/pull/7', '--json', 'number,title,state,author,baseRefName,headRefName,url,body,files,comments,reviews'])
+})
+
+const PR_FIELDS = 'number,title,state,author,baseRefName,headRefName,url,body,files,comments,reviews'
+
+test('github: a number with its repository is read by its number from that repository, on the host the connection names, and --repo wins over it', NEEDS_STAND_IN, () => {
+  const root = estate(GITHUB)
+  const elsewhere = estate({ code: { holds: 'pull-requests', preset: 'github', host: 'github.acme.example' } })
+
+  assert.deepEqual(argsOf('gh', root, ['pr', 'acme/shop#88']), ['pr', 'view', '88', '--json', PR_FIELDS, '--repo', 'acme/shop'])
+  assert.deepEqual(argsOf('gh', root, ['pr', 'elsewhere/shop.js#88']), ['pr', 'view', '88', '--json', PR_FIELDS, '--repo', 'elsewhere/shop.js'])
+  assert.deepEqual(argsOf('gh', root, ['ticket', 'acme/shop#41']), ['issue', 'view', '41', '--json', 'number,title,state,author,url,body,comments,labels', '--repo', 'acme/shop'])
+  assert.deepEqual(argsOf('gh', elsewhere, ['pr', 'acme/shop#88']), ['pr', 'view', '88', '--json', PR_FIELDS, '--repo', 'github.acme.example/acme/shop'])
+  assert.deepEqual(argsOf('gh', root, ['pr', 'acme/shop#88', '--repo', 'acme/till']), ['pr', 'view', '88', '--json', PR_FIELDS, '--repo', 'acme/till'])
+  assert.deepEqual(argsOf('gh', root, ['pr', 'docs/page.md#88']), ['pr', 'view', 'docs/page.md#88', '--json', PR_FIELDS])
 })
 
 const JIRA = { jira: { holds: 'tickets', preset: 'jira', keys: ['PROJ', 'OPS'], site: 'https://acme.atlassian.example/' } }

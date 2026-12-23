@@ -48,6 +48,8 @@ const HOST = 'github.com'
 const LINK = /^[a-z][a-z0-9+.-]*:\/\//i
 // An ssh host alias for a second key is written github.com-<name>.
 const REMOTE = /^(?:[a-z][a-z0-9+.-]*:\/\/)?(?:[^@/\s]+@)?github\.com(?:-[\w-]+)?(?::\d+)?[:/](?<org>[^/]+)\/(?<repo>[^/]+?)(?:\.git)?\/?$/
+const ANY_OWNER = '[\\w-]+'
+const IN_A_REPOSITORY = new RegExp(`^${numberIn(`(?<owner>${ANY_OWNER})`)}$`, 'i')
 const PULL_REQUEST: Shape = {
   word: 'pr',
   label: 'PR',
@@ -74,11 +76,11 @@ export default {
   takes: { org: 'the organisation or the user its repositories are under', host: 'the host, where it is not github.com' },
   kinds: {
     tickets: {
-      references: entry => ['#(?<id>\\d+)', 'GH-(?<id>\\d+)', `${repoAt(entry)}/issues/(?<id>\\d+)`],
+      references: entry => ['#(?<id>\\d+)', 'GH-(?<id>\\d+)', `${repoAt(entry)}/issues/(?<id>\\d+)`, numberIn(ownerIn(entry))],
       read: asked => reading(ISSUE, asked),
     },
     'pull-requests': {
-      references: entry => [`${repoAt(entry)}/pull/(?<id>\\d+)`],
+      references: entry => [`${repoAt(entry)}/pull/(?<id>\\d+)`, numberIn(ownerIn(entry))],
       read: asked => reading(PULL_REQUEST, asked),
     },
   },
@@ -133,15 +135,29 @@ function repoAt({ host, org }: Entry) {
   return `https://${literal(typeof host === 'string' && host ? host : HOST)}/${typeof org === 'string' && org ? literal(org) : '[\\w.-]+'}/(?<repo>[\\w.-]+)`
 }
 
+function ownerIn({ org }: Entry) {
+  return typeof org === 'string' && org ? literal(org) : ANY_OWNER
+}
+
+function numberIn(owner: string) {
+  return `(?<![\\w./:@~\\\\-])${owner}/(?<repo>[\\w.-]+)(?<!\\.md)#(?<id>\\d+)`
+}
+
 function literal(text: string) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
-function reading(shape: Shape, { reference, id, repo }: Asked): Reading {
+function reading(shape: Shape, { reference, id, repo, entry }: Asked): Reading {
+  const named = IN_A_REPOSITORY.exec(reference)?.groups
+  const from = repo ?? (named && fullName(entry, named.owner, named.repo))
   return {
-    args: [shape.word, 'view', LINK.test(reference) ? reference : id, '--json', shape.fields, ...(repo ? ['--repo', repo] : [])],
+    args: [shape.word, 'view', LINK.test(reference) ? reference : (named?.id ?? id), '--json', shape.fields, ...(from ? ['--repo', from] : [])],
     layout: (printed, day) => laid(shape, withLists(JSON.parse(printed) as Fetched), day),
   }
+}
+
+function fullName({ host }: Entry, owner: string, repo: string) {
+  return [...(typeof host === 'string' && host ? [host] : []), owner, repo].join('/')
 }
 
 function laid(shape: Shape, fetched: Fetched, day: string): Laid {

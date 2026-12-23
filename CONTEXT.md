@@ -192,7 +192,7 @@ _Avoid_: route, tracker route
 **Pinned account**: The account a connection names under `account`. Its tool must run as that account, whichever one is active on the machine.
 _Avoid_: active account, default account
 
-**Reference**: Text that names one thing in a connection: a key such as `PROJ-12`, `#41` or `AB#4312`, or a link.
+**Reference**: Text that names one thing in a connection: a key such as `PROJ-12`, `#41` or `AB#4312`, a number with its repository such as `acme/web#41`, or a link.
 _Avoid_:
 
 **Ticket**: The thing in a tracker that a work item answers to. A work item is the map's folder for the work, never the ticket itself.
