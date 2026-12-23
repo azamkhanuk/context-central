@@ -198,6 +198,12 @@ export function repoAt(estate: Estate, dir: string): Repo | null {
   return holding.sort((a, b) => b.path.length - a.path.length)[0] ?? null
 }
 
+export function reposNamed({ config }: Estate, name: string) {
+  const named = config.repos.filter(candidate => candidate.name === name)
+  if (named.length === 0) throw new PluginError(`no repo "${name}" in this estate. Its repos: ${config.repos.map(candidate => candidate.name).join(', ') || 'none'}.`)
+  return named
+}
+
 export function repoFolder({ estateRoot, workTree }: Estate, repo: Repo) {
   const folder = resolve(estateRoot, repo.path)
   return workTree ? inTree(workTree, folder) : folder

@@ -7,7 +7,8 @@ export type Entry = Record<string, unknown>
 export interface Asked {
   reference: string
   id: string
-  repo?: string
+  // null: the folder the program is started in says which.
+  repo?: string | null
   entry: Entry
 }
 
@@ -22,9 +23,16 @@ export interface Reading {
   layout?: (printed: string, day: string) => Laid
 }
 
+export interface InARepository {
+  isBare: (reference: string) => boolean
+  at: (address: string, entry: Entry) => string | null
+  form: string
+}
+
 export interface Kind {
   references: (entry: Entry) => string[]
   read?: (asked: Asked) => Reading
+  inARepository?: InARepository
 }
 
 export interface Account {

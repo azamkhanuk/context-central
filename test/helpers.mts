@@ -97,6 +97,14 @@ export function hook(event: string, input: unknown, options: RunOptions = {}) {
   return run(['hook', event], { ...options, stdin: JSON.stringify(input) })
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000
+const TEST_CLOCK = Date.parse('2026-01-15T12:00:00Z')
+
+export function aged(path: string, days: number) {
+  const then = new Date(TEST_CLOCK - days * DAY_MS)
+  utimesSync(path, then, then)
+}
+
 export const LOCK = '.context-central.lock'
 
 export function staleLock(mapDir: string, name = LOCK) {

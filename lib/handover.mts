@@ -149,13 +149,16 @@ function canRead(path: string) {
   }
 }
 
+export function linkedItemSources(estate: Estate, research: Research) {
+  return linkedOf(estate, research, pagesOf(research, false)).length
+}
+
 function planned(estate: Estate, research: Research, { without, reading }: Asked): { copies: Copy[]; done: HandedOver } {
   const { dirRel } = research
   const { stands, kinds } = readResearch(research)
   const readingRel = `${dirRel}/${READING_FILE}`
-  const pages: Page[] = research.files.filter(file => reading || file.rel !== readingRel).map(file => ({ file, to: file.rel.slice(dirRel.length + 1), lines: readFileSync(file.path, 'utf8').split('\n') }))
-  const linked = new Set(pages.flatMap(({ file, lines }) => linksIn(file.rel, lines).map(link => link.rel)))
-  const sources = [...research.sources.map(source => ({ source, to: source.rel.slice(dirRel.length + 1) })), ...itemSources(estate, research).filter(({ source }) => linked.has(source.rel))]
+  const pages = pagesOf(research, reading)
+  const sources = [...research.sources.map(source => ({ source, to: source.rel.slice(dirRel.length + 1) })), ...linkedOf(estate, research, pages)]
   const unread = unreadableUnder(join(estate.mapDir, dirRel), dirRel)
   const readable = sources.map(({ source }) => source.rel)
   const listed = [...readable, ...unread.filter(rel => kinds.has(rel))]
@@ -184,6 +187,15 @@ function planned(estate: Estate, research: Research, { without, reading }: Asked
       restOnLeftOut: stands.filter(fact => restsOnlyOn(fact, left)).map(fact => fact.number),
     },
   }
+}
+
+function pagesOf({ dirRel, files }: Research, reading: boolean): Page[] {
+  return files.filter(file => reading || file.rel !== `${dirRel}/${READING_FILE}`).map(file => ({ file, to: file.rel.slice(dirRel.length + 1), lines: readFileSync(file.path, 'utf8').split('\n') }))
+}
+
+function linkedOf(estate: Estate, research: Research, pages: Page[]) {
+  const linked = new Set(pages.flatMap(({ file, lines }) => linksIn(file.rel, lines).map(link => link.rel)))
+  return itemSources(estate, research).filter(({ source }) => linked.has(source.rel))
 }
 
 function itemSources(estate: Estate, research: Research) {

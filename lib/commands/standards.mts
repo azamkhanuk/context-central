@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util'
-import { PluginError, UsageError } from '../errors.mts'
-import { STEPS, repoFolder, requireEstate, standardsFiles } from '../estate.mts'
+import { UsageError } from '../errors.mts'
+import { STEPS, repoFolder, reposNamed, requireEstate, standardsFiles } from '../estate.mts'
 import type { Io } from '../cli.mts'
 import type { Estate, Repo, StandardsFile, Step } from '../estate.mts'
 
@@ -21,16 +21,10 @@ export function run(args: string[], io: Io) {
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { json: { type: 'boolean' } } })
   if (positionals.length > 1) throw new UsageError('expected one repo, or none for all of them')
   const estate = requireEstate(io)
-  const recorded = chosen(estate, positionals[0]).map(repo => describe(estate, repo))
+  const chosen = positionals[0] === undefined ? estate.config.repos : reposNamed(estate, positionals[0])
+  const recorded = chosen.map(repo => describe(estate, repo))
   if (values.json) return io.out(JSON.stringify(recorded.map(asData), null, 2))
   io.out(recorded.length > 0 ? recorded.map(render).join('\n\n') : 'This estate registers no repos.')
-}
-
-function chosen({ config }: Estate, name: string | undefined) {
-  if (name === undefined) return config.repos
-  const named = config.repos.filter(candidate => candidate.name === name)
-  if (named.length === 0) throw new PluginError(`no repo "${name}" in this estate. Its repos: ${config.repos.map(candidate => candidate.name).join(', ') || 'none'}.`)
-  return named
 }
 
 function describe(estate: Estate, repo: Repo): Recorded {

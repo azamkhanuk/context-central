@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { ACME_FILES, ACME_SHOT, REPO, acme, acmeIndex, acmePointers, disposable, hook, makeTree, notOnWindows, run } from './helpers.mts'
-import type { Env, Result } from './helpers.mts'
+import { ACME_FILES, ACME_SHOT, REPO, acme, acmeIndex, acmePointers, aged, disposable, hook, makeTree, notOnWindows, run } from './helpers.mts'
+import type { Env, Result, TreeFiles } from './helpers.mts'
 
 const tree = disposable()
 
@@ -423,6 +423,70 @@ test('a short prompt is matched on its words', () => {
   assert.ok(context(result).includes(join(root, 'concepts/billing-cycle.md')), context(result))
 })
 
+test('a chat prompt whose everyday words a note holds in its prose alone is met with silence', () => {
+  const said = ['write', 'answer', 'plain', 'words', 'keep', 'short'].flatMap(word => [word, word, word, word]).join(' ')
+  const root = tree(acme({ 'docs/house-style.md': `# House style\n\n${said}.\n` }))
+
+  silent(fire('user-prompt-submit', { session_id: 's1', cwd: root, prompt: 'thanks, now write the answer in plain words and keep it short' }))
+})
+
+type HeldByOthers = [word: string, notes: number][]
+const ofTwentyFive = (own: TreeFiles, others: HeldByOthers) => {
+  const fillers = Array.from({ length: 25 - Object.keys(own).length }, (_, at) => [`docs/${at}.md`, `# ${at}\n\n${others.filter(([, count]) => at < count).map(([word]) => word).join(' ')}\n`])
+  return tree(makeTree({ 'estate.json': { contextCentral: 1, name: 'acme' }, ...own, ...Object.fromEntries(fillers) }))
+}
+const pointedAt = (root: string, prompt: string) => {
+  const result = fire('user-prompt-submit', { session_id: 's1', cwd: root, prompt })
+  return result.stdout === '' ? [] : context(result).split('\n').slice(1).map(line => line.slice(3 + root.length, line.indexOf(' (')).split('\\').join('/'))
+}
+const typedFinds = (root: string, query: string) => (JSON.parse(run(['resolve', query, '--json'], { cwd: root }).stdout) as { pointers: { rel: string }[] } | null)?.pointers.map(({ rel }) => rel) ?? []
+
+test('a chat prompt whose everyday words nine or ten notes in twenty-five hold is met with silence though a note has them in its headings, and the same words typed to resolve find that note', () => {
+  const root = ofTwentyFive({ 'docs/style.md': '# Write the answer in plain words\n\nKeep it short.\n' }, [['write', 9], ['answer', 9], ['plain', 8], ['words', 9], ['keep', 8], ['short', 9]])
+  const prompt = 'thanks, now write the answer in plain words and keep it short'
+
+  assert.deepEqual(pointedAt(root, prompt), [])
+  assert.deepEqual(typedFinds(root, prompt), ['docs/style.md'])
+})
+
+test('a prompt with two words that eight notes in twenty-five hold, one of them in a heading, is given its note, and with a ninth that holds the word in the heading it is not', () => {
+  const note = { 'docs/parcels.md': '# The courier\n\nCourier, courier, courier, courier. The depot, the depot, the depot, the depot.\n' }
+  const prompt = 'which courier serves the depot'
+
+  assert.deepEqual(pointedAt(ofTwentyFive(note, [['courier', 7], ['depot', 7]]), prompt), ['docs/parcels.md'])
+  assert.deepEqual(pointedAt(ofTwentyFive(note, [['courier', 8], ['depot', 7]]), prompt), [])
+})
+
+test('a prompt is given a note whose weighed score is 12 and not one whose score is 11, a word that ten notes in twenty-five hold weighing nothing', () => {
+  const note = (depots: string) => ({ 'docs/parcels.md': `# The courier, daily\n\nCourier, courier, courier. ${depots}\n` })
+  const others: HeldByOthers = [['courier', 0], ['depot', 0], ['daily', 9]]
+  const prompt = 'the daily courier to the depot'
+  const [at11, at12] = [note('Depot, depot.'), note('Depot, depot, depot.')]
+
+  assert.deepEqual(pointedAt(ofTwentyFive(at11, others), prompt), [])
+  assert.deepEqual(pointedAt(ofTwentyFive(at12, others), prompt), ['docs/parcels.md'])
+  assert.deepEqual(typedFinds(ofTwentyFive(at11, others), prompt), ['docs/parcels.md'])
+})
+
+test('two notes that both answer a prompt come with the higher weighed score first, and typed to resolve with the higher score first', () => {
+  const root = ofTwentyFive(
+    { 'docs/daily.md': '# Daily rounds of the courier\n\nDaily, daily, daily, daily. Courier, courier.\nThe depot, the depot, the depot, the depot.\n', 'docs/courier.md': '# Who carries what\n\nCourier, courier. The depot.\n' },
+    [['courier', 0], ['depot', 0], ['daily', 9]],
+  )
+  const prompt = 'the daily courier to the depot'
+
+  assert.deepEqual(typedFinds(root, prompt), ['docs/daily.md', 'docs/courier.md'])
+  assert.deepEqual(pointedAt(root, prompt), ['docs/courier.md', 'docs/daily.md'])
+})
+
+test('a prompt that is the whole title of a note is given that note though its words are in many notes, and one with a word more is weighed', () => {
+  const [root, inWork] = ['docs/rota.md', 'work/rounds/notes/rota.md'].map(rota => ofTwentyFive({ 'docs/courier-depot.md': '# Where they start\n\nThe courier, the depot.\n', [rota]: '# Courier depot rounds\n\nA list.\n' }, [['courier', 7], ['depot', 7], ['rounds', 8]]))
+
+  assert.deepEqual(pointedAt(root, 'courier depot rounds'), ['docs/courier-depot.md', 'docs/rota.md'])
+  assert.deepEqual(pointedAt(root, 'courier depot rounds tomorrow'), ['docs/courier-depot.md'])
+  assert.deepEqual(pointedAt(inWork, 'the courier depot rounds?'), ['docs/courier-depot.md', 'work/rounds/notes/rota.md'])
+})
+
 test('a long pasted prompt is not matched on its words', () => {
   const root = tree(acme(BILLING))
 
@@ -640,14 +704,6 @@ test('a short prompt that is a term of the glossary is given the glossary, once 
   silent(ask('rate limit'))
   silent(fire('user-prompt-submit', { session_id: 's2', cwd: root, prompt: `${'x1 '.repeat(250)}rate limit` }))
 })
-
-const DAY_MS = 24 * 60 * 60 * 1000
-const TEST_CLOCK = Date.parse('2026-01-15T12:00:00Z')
-
-function aged(path: string, days: number) {
-  const then = new Date(TEST_CLOCK - days * DAY_MS)
-  utimesSync(path, then, then)
-}
 
 const temporary = (temp: string) => ({ TMPDIR: temp, TEMP: temp, TMP: temp })
 const ourFolders = (temp: string) => readdirSync(temp).filter(name => name.startsWith('context-central'))

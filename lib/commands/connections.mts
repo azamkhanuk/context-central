@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util'
 import { REFERENCE, chosenAmong, goneWith, listed, reachOf, searchOf, ticketOf, whyNotStarted } from '../connections.mts'
 import { PluginError, UsageError } from '../errors.mts'
-import { requireEstate } from '../estate.mts'
+import { repoAt, requireEstate } from '../estate.mts'
 import { findWorkItem } from '../nodes.mts'
 import { PRESETS, presetNamed } from '../presets.mts'
 import type { Env, Io } from '../cli.mts'
@@ -46,7 +46,7 @@ export function run(args: string[], io: Io) {
   const estate = requireEstate(io)
   const recorded = listed(estate.config.connections)
   const all = values.json ? goneWith({ recorded, unasked: estate.unasked }) : recorded
-  const asked = values.item !== undefined ? [theOneOf(estate, ownTicket(estate, values.item))] : named.length > 0 ? [theOneOf(estate, named[0])] : all
+  const asked = values.item !== undefined ? [theOneOf(estate, ownTicket(estate, values.item), io)] : named.length > 0 ? [theOneOf(estate, named[0], io)] : all
   const found = asked.map(connection => ({ connection, reach: reachOf(connection, io.env), unasked: estate.unasked.includes(connection) }))
   if (values.json) return io.out(JSON.stringify(found.map(asJson), null, 2))
   io.out(found.length > 0 ? found.map(one => describe(one, io.env)).join('\n') : NONE)
@@ -61,10 +61,11 @@ function ownTicket(estate: Estate, name: string): Named {
   return { word: OWN_TICKET, reference }
 }
 
-function theOneOf(estate: Estate, { word, reference }: Named) {
-  const { one, kind, candidates } = chosenAmong({ recorded: listed(estate.config.connections), unasked: estate.unasked, oldMap: estate.oldMap }, word, reference)
+function theOneOf(estate: Estate, { word, reference }: Named, io: Io) {
+  const { one, kind, candidates, claims } = chosenAmong({ recorded: listed(estate.config.connections), unasked: estate.unasked, oldMap: estate.oldMap, here: repoAt(estate, io.cwd)?.name ?? null }, word, reference)
   if (one) return one
   if (candidates.length === 0) throw new PluginError(`no connection holds ${kind}`)
+  if (claims.length > 0) throw new PluginError(`more than one connection holds ${kind} that "${reference}" could be: ${claims.map(claim => claim.name).join(', ')}; run this in the folder of the repo meant`)
   throw new PluginError(`more than one connection holds ${kind} and none claims "${reference}": ${candidates.map(candidate => candidate.name).join(', ')}`)
 }
 

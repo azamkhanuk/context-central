@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type { Env } from './cli.mts'
 
@@ -10,6 +10,8 @@ export interface WorkTree {
 
 const GIT = '.git'
 const GITDIR = /^gitdir:\s*(.+?)\s*$/m
+const LISTED_ROOT = /^worktree (.+)$/gm
+const LISTED_BARE = /^bare$/m
 const GIT_TIMEOUT_MS = 5000
 const GIT_ANSWER_BYTES = 256 * 1024 * 1024
 const NOT_SO = 1
@@ -46,6 +48,22 @@ export function checkoutsUnder(dir: string) {
   return namesIn(dir)
     .filter(name => entryAt(join(dir, name))?.isDirectory() && entryAt(join(dir, name, GIT)) && !linkedWorkTree(join(dir, name)))
     .sort()
+}
+
+export function sameFolderIn(given: string, folder: string, env: Env) {
+  const [common, within] = gitSays(folder, ['--git-common-dir', '--show-prefix'], env)
+  const [itsCommon, root] = gitSays(given, ['--git-common-dir', '--show-toplevel'], env)
+  const id = common && idOf(resolve(realPathOf(folder), common))
+  return id && root && idOf(resolve(realPathOf(given), itsCommon)) === id ? resolve(root, within) : null
+}
+
+export function hasOtherWorkTrees(folder: string, env: Env): boolean | null {
+  const own = gitSays(folder, ['--git-dir', '--git-common-dir'], env).map(path => idOf(resolve(realPathOf(folder), path)))
+  const { status, stdout } = asked(folder, ['worktree', 'list', '--porcelain'], env)
+  if (status !== 0) return null
+  const linked = [...stdout.matchAll(LISTED_ROOT)].flatMap(([, root]) => adminFolder(root) ?? []).map(idOf)
+  const mainIsBare = LISTED_BARE.test(stdout.split('\n\n')[0])
+  return linked.some(admin => admin !== own[0]) || (own[0] !== own[1] && !mainIsBare)
 }
 
 export function workTreesOf(main: string) {
@@ -121,6 +139,20 @@ function checkoutAbove(start: string) {
     const entry = entryAt(join(dir, GIT))
     if (entry) return { dir, linked: entry.isFile() }
     if (dirname(dir) === dir) return null
+  }
+}
+
+function gitSays(dir: string, flags: string[], env: Env) {
+  const { status, stdout } = asked(dir, ['rev-parse', ...flags], env)
+  return status === 0 ? stdout.split('\n').slice(0, flags.length) : []
+}
+
+// The native call alone gives a short name of Windows, such as RUNNER~1, in full, as git does.
+export function realPathOf(path: string) {
+  try {
+    return realpathSync.native(path)
+  } catch {
+    return path
   }
 }
 

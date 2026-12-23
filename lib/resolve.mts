@@ -1,6 +1,6 @@
 import { readFileSync, statSync } from 'node:fs'
 import { join, posix, relative, resolve as resolvePath, sep } from 'node:path'
-import { PULL_REQUESTS, TICKETS, holding, isLink, listed, referenceOf, referencesIn, sameReference } from './connections.mts'
+import { PULL_REQUESTS, TICKETS, holding, isLink, listed, referenceOf, referencesIn, sameReference, writtenAsFar } from './connections.mts'
 import { standardsFiles } from './estate.mts'
 import { glossaryPath, glossaryTerms } from './glossary.mts'
 import { fileAt, findWorkItem, hubPath, isDeep, listNodes, listWorkItems, readNode, workItemIds } from './nodes.mts'
@@ -44,6 +44,8 @@ export interface Unanswered {
 
 interface Profile {
   rel: string
+  names: string[][]
+  titled: Set<string>
   name: Set<string>
   heading: Set<string>
   prose: Map<string, number>
@@ -57,9 +59,16 @@ interface Known {
   numbered: { kinds: string[][]; number: number } | null
 }
 
+interface Asked {
+  word: string
+  weight: number
+}
+
 interface Scored {
   rel: string
   score: number
+  weighed: number
+  named: boolean
   matched: string[]
 }
 
@@ -76,7 +85,9 @@ const MORE_MAX = 20
 const LABEL_CHARS = 80
 const COMMON_SHARE = 0.4
 const COMMON_FLOOR = 2
+const WHOLE_WEIGHT = 8
 const MIN_SCORE = 14
+const MIN_WEIGHED = 12
 const MIN_WORDS = 2
 const NAME_SCORE = 12
 const HEADING_SCORE = 6
@@ -100,6 +111,7 @@ const PATH_SEPARATOR = /[\\/]/
 const CODE_PART = /[_.\d]/
 const CODE_MARK = /[_/\\\d]|\p{L}\.\p{L}|\p{Ll}\p{Lu}/u
 const known = new WeakMap<Estate, Known[]>()
+const profiles = new WeakMap<Estate, Profile[]>()
 const HEADING_LINE = /^#{1,6}\s+.*$/gm
 const STOP_WORDS = new Set(
   `about after all also and any are because been before but can could did does for from get had has have her here him his how into its
@@ -107,11 +119,12 @@ const STOP_WORDS = new Set(
   their them then there these they this those too two use very want was way were what when where which who why will with would you your`.split(/\s+/),
 )
 
-export function resolveQuery(estate: Estate, query: string, { max = estate.config.budgets.resolveMax, plainWords = true, itemWords = false, researches = false }: { max?: number; plainWords?: boolean; itemWords?: boolean; researches?: boolean } = {}): Resolution | null {
+export function resolveQuery(estate: Estate, query: string, { max = estate.config.budgets.resolveMax, plainWords = true, weighed = false, itemWords = false, researches = false }: { max?: number; plainWords?: boolean; weighed?: boolean; itemWords?: boolean; researches?: boolean } = {}): Resolution | null {
   const research = researches ? byResearch(estate, query) : null
   if (research) return research
   if (numberAlone(estate, query)) return null
-  const routes = [byWorkItem, ...(plainWords ? [byItemNameOrTitle] : []), byLink, byRepoName, ...(plainWords ? [byFreeText] : []), ...(itemWords ? [byItemWords] : []), ...(plainWords ? [byIdentifier, byNodeName, byGlossaryTerm, byOneWordIdentifier, byCodeName] : [])]
+  const byText = (behindTheBest: boolean) => (...asked: [Estate, string, number]) => byFreeText(...asked, { weighed, behindTheBest })
+  const routes = [byWorkItem, ...(plainWords ? [byItemNameOrTitle] : []), byLink, byRepoName, ...(plainWords ? [byText(false)] : []), ...(itemWords ? [byItemWords] : []), ...(plainWords ? [byIdentifier, byNodeName, byGlossaryTerm, byOneWordIdentifier, byCodeName, byText(true)] : [])]
   for (const route of routes) {
     const found = route(estate, query, max)
     if (found) return found
@@ -253,18 +266,38 @@ function byRepoName(estate: Estate, query: string, max: number) {
   return null
 }
 
-function byFreeText(estate: Estate, query: string, max: number) {
-  const asked = countedWords(query)
-  if (asked.length < MIN_WORDS) return null
+function byFreeText(estate: Estate, query: string, max: number, { weighed, behindTheBest }: { weighed: boolean; behindTheBest: boolean }) {
+  const scored = scoredNotes(estate, query, weighed && !isAWholeName(estate, query))
+  const passing = scored.filter(confident).map(found => pointer(estate, found.rel, `matches: ${found.matched.join(', ')}`))
+  if (passing.length === 0 || (!behindTheBest && !confident(scored[0]))) return null
+  const pointers = passing.slice(0, max)
+  return resolution({ by: 'text', key: `text:${pointers.map(found => found.rel).join(',')}`, label: `"${brief(query)}"`, pointers, more: passing.length - pointers.length })
+}
+
+function isAWholeName(estate: Estate, query: string) {
+  const asked = countedRuns(query).join(' ')
+  return profiled(estate).some(note => note.names.some(name => name.join(' ') === asked))
+}
+
+function scoredNotes(estate: Estate, query: string, weighed: boolean) {
+  const words = countedWords(query)
+  if (words.length < MIN_WORDS) return []
+  const notes = profiled(estate)
+  const asked = words
+    .map(word => ({ word, carrying: notes.filter(note => note.all.has(word)).length }))
+    .filter(({ carrying }) => !isCommon(carrying, notes.length))
+    .map(({ word, carrying }) => ({ word, weight: weighed ? weightOf(carrying, notes.length) : 1 }))
+  return notes.map(note => scoreNote(note, asked)).sort((a, b) => b.weighed - a.weighed)
+}
+
+function profiled(estate: Estate) {
+  const held = profiles.get(estate)
+  if (held) return held
   const notes = withoutResearches(estate, listNodes(estate))
     .filter(node => !node.rel.startsWith('log/'))
     .map(profile)
-  const words = asked.filter(word => !common(notes, word))
-  const scored = notes.map(note => scoreNote(note, words)).sort((a, b) => b.score - a.score)
-  if (scored.length === 0 || !confident(scored[0])) return null
-  const passing = scored.filter(confident).map(found => pointer(estate, found.rel, `matches: ${found.matched.join(', ')}`))
-  const pointers = passing.slice(0, max)
-  return resolution({ by: 'text', key: `text:${pointers.map(found => found.rel).join(',')}`, label: `"${brief(query)}"`, pointers, more: passing.length - pointers.length })
+  profiles.set(estate, notes)
+  return notes
 }
 
 function byItemWords(estate: Estate, query: string, max: number) {
@@ -409,11 +442,15 @@ function knownAs(node: Node): Known[] {
     const { data, body } = parseFrontmatter(readFileSync(node.path, 'utf8'))
     const written = [data.id ?? '', ...(data.aliases ?? '').split(',')].map(one => one.trim().replace(/^[\[\s"']+|[\]\s"']+$/g, ''))
     const numbered = numberOf(node)
-    const names = [posix.basename(node.id), data.title ?? firstHeading(body) ?? ''].map(countedRuns)
-    return [{ rel: node.rel, names: numbered ? [...names, ...names.map(withoutNumber)] : names, identifiers: written.filter(one => runsOf(one).some(run => !DIGITS_ALONE.test(run))), numbered }]
+    return [{ rel: node.rel, names: namesOf(node, data.title, body), identifiers: written.filter(one => runsOf(one).some(run => !DIGITS_ALONE.test(run))), numbered }]
   } catch {
     return []
   }
+}
+
+function namesOf(node: Node, title: string | undefined, body: string) {
+  const names = [posix.basename(node.id), title ?? firstHeading(body) ?? ''].map(countedRuns)
+  return numberOf(node) ? [...names, ...names.map(withoutNumber)] : names
 }
 
 function withoutNumber(runs: string[]) {
@@ -437,30 +474,38 @@ function countedWords(query: string) {
   return [...new Set(wordsOf(query))].filter(word => !STOP_WORDS.has(word))
 }
 
-function common(notes: Profile[], word: string) {
-  return isCommon(notes.filter(note => note.all.has(word)).length, notes.length)
-}
-
 function isCommon(carrying: number, total: number) {
   return carrying > COMMON_FLOOR && carrying > total * COMMON_SHARE
 }
 
+function weightOf(carrying: number, total: number) {
+  return carrying <= WHOLE_WEIGHT ? 1 : Math.log((total * COMMON_SHARE) / carrying) / Math.log((total * COMMON_SHARE) / WHOLE_WEIGHT)
+}
+
 function profile(node: Node): Profile {
-  const { body } = parseFrontmatter(readFileSync(node.path, 'utf8'))
+  const { data, body } = parseFrontmatter(readFileSync(node.path, 'utf8'))
   const name = new Set(wordsOf(posix.basename(node.id)))
   const heading = new Set(wordsOf((body.match(HEADING_LINE) ?? []).join(' ')))
   const prose = new Map<string, number>()
   for (const word of wordsOf(body.replace(HEADING_LINE, ''))) prose.set(word, (prose.get(word) ?? 0) + 1)
-  return { rel: node.rel, name, heading, prose, all: new Set([...name, ...heading, ...prose.keys()]) }
+  return { rel: node.rel, names: namesOf(node, data.title, body), titled: new Set([...name, ...wordsOf(data.title ?? '')]), name, heading, prose, all: new Set([...name, ...heading, ...prose.keys()]) }
 }
 
-function scoreNote(note: Profile, words: string[]): Scored {
-  const scores = words.map(word => (note.name.has(word) ? NAME_SCORE : 0) + (note.heading.has(word) ? HEADING_SCORE : 0) + Math.min(BODY_CAP, note.prose.get(word) ?? 0))
-  return { rel: note.rel, score: scores.reduce((sum, score) => sum + score, 0), matched: words.filter((_, at) => scores[at] > 0) }
+function scoreNote(note: Profile, asked: Asked[]): Scored {
+  const matched = asked
+    .map(({ word, weight }) => ({ word, weight, named: note.titled.has(word) || note.heading.has(word), score: (note.name.has(word) ? NAME_SCORE : 0) + (note.heading.has(word) ? HEADING_SCORE : 0) + Math.min(BODY_CAP, note.prose.get(word) ?? 0) }))
+    .filter(({ score }) => score > 0)
+  return {
+    rel: note.rel,
+    score: matched.reduce((sum, { score }) => sum + score, 0),
+    weighed: matched.reduce((sum, { score, weight }) => sum + score * weight, 0),
+    named: matched.some(({ named }) => named),
+    matched: matched.map(({ word }) => word),
+  }
 }
 
 function confident(found: Scored) {
-  return found.score >= MIN_SCORE && found.matched.length >= MIN_WORDS
+  return found.score >= MIN_SCORE && found.weighed >= MIN_WEIGHED && found.matched.length >= MIN_WORDS && found.named
 }
 
 function wordsOf(text: string): string[] {
@@ -496,14 +541,18 @@ function namesIn(estate: Estate, query: string) {
 }
 
 function answerer(estate: Estate, tickets: Connection[], ids: string[]) {
-  let own: { id: string; reference: Reference | null }[] | null = null
+  let own: { id: string; reference: Reference }[] | null = null
   return (reference: Reference) => {
     const written = reference.text.toLowerCase()
     if (ids.includes(written)) return written
     own ??= listWorkItems(estate)
       .filter(item => item.entry)
-      .map(item => ({ id: item.id.toLowerCase(), reference: referenceOf(tickets, item.ticket ?? item.id) }))
-    return own.find(item => item.reference !== null && sameReference(item.reference, reference))?.id ?? null
+      .flatMap(item => {
+        const ticket = referenceOf(tickets, item.ticket ?? item.id)
+        return ticket ? [{ id: item.id.toLowerCase(), reference: ticket }] : []
+      })
+    const answers = own.filter(item => sameReference(item.reference, reference))
+    return (answers.find(item => writtenAsFar(item.reference, reference)) ?? answers[0])?.id ?? null
   }
 }
 

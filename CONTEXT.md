@@ -144,10 +144,10 @@ _Avoid_: archive, raw notes, attachments
 **Evidence**: Any file under a work item's `evidence/` folder. The folder is for what was seen and is not text: a screenshot, a recording, an export. The commands count every file there, whatever its kind, and never open one. A note names each.
 _Avoid_: attachments, assets, artefacts
 
-**Live index**: The list of work items in flight, one line each, that the session-start hook puts in context, with one line for the repo the session starts in, where that repo has a note. It is built fresh each time, so it holds nothing that can go stale.
+**Live index**: The list of work items in flight, one line each, that the session-start hook puts in context, with one line for the repo the session starts in, where that repo has a note. Where the list is over its budget it holds the items whose state files were written last, and counts the rest. It is built fresh each time, so it holds nothing that can go stale.
 _Avoid_: status board, in-flight table, dashboard
 
-**Resolver**: The part of the plugin that turns a prompt or query into pointers. It answers for a work item, a link that belongs to a connection, a repo name or free text, and says nothing when it is not confident. Beside its answer it says which ticket named has no work item. On the command line it has one more route, item words: when a query has two or more words of three letters or more that are not stop words, and all of them are in one work item's name and title and in no other's, the answer is that item. Only where none of these answers, it answers for a node's identifier, then a node's name, then a term of the glossary.
+**Resolver**: The part of the plugin that turns a prompt or query into pointers. It answers for a work item, a link that belongs to a connection, a repo name or free text, and says nothing when it is not confident. Free text finds a note only where one of the words matched is in its name, its title or a heading, and in a prompt a word counts for less the more notes hold it, unless the prompt is the whole name or title of a note. Beside its answer it says which ticket named has no work item. On the command line it has one more route, item words: when a query has two or more words of three letters or more that are not stop words, and all of them are in one work item's name and title and in no other's, the answer is that item. Only where none of these answers, it answers for a node's identifier, then a node's name, then a term of the glossary.
 _Avoid_: router, search, retriever
 
 **Pointer**: One line the resolver returns: a file's path, its size, and why it is listed. A pointer is a fact about where something is, never an instruction to read it.
@@ -192,7 +192,7 @@ _Avoid_: route, tracker route
 **Pinned account**: The account a connection names under `account`. Its tool must run as that account, whichever one is active on the machine.
 _Avoid_: active account, default account
 
-**Reference**: Text that names one thing in a connection: a key such as `PROJ-12`, `#41` or `AB#4312`, or a link.
+**Reference**: Text that names one thing in a connection: a key such as `PROJ-12`, `#41` or `AB#4312`, a number with its repository such as `acme/web#41`, or a link.
 _Avoid_:
 
 **Ticket**: The thing in a tracker that a work item answers to. A work item is the map's folder for the work, never the ticket itself.
@@ -228,7 +228,7 @@ _Avoid_: complete run, real run
 **Trial run**: A paid run of one case in one arm, once, made before a full run to show what only the host can.
 _Avoid_: smoke run, dry run
 
-**Proof record**: A work item's record of the recorded checks run for it, `proof.jsonl` in its folder: for each run the repo, the check as it is recorded, what it exited with, the commit and the branch, whether anything was uncommitted, the date and the system. One command, `context-central proof`, writes it, taking the exit code on the session's word and reading the rest itself, and `lint`, `doctor`, the live index and `work done` read it.
+**Proof record**: A work item's record of the recorded checks run for it, `proof.jsonl` in its folder: for each run the repo, the check as it is recorded, what it exited with, the commit and the branch, whether anything was uncommitted, the date and the system. One command, `context-central proof`, writes it, from the repo's folder, or for a repo named with `--repo` in the folder named with `--folder`, taking the exit code on the session's word and reading the rest itself, and `lint`, `doctor`, the live index and `work done` read it.
 _Avoid_: test report, score, status badge
 
 **Proof**: What an item's proof record shows of a commit. It is whole for a repo when every check that repo records exited 0, with nothing uncommitted, on the same code as the head of the branch it ran on; otherwise a check has no run, a run was made on uncommitted changes, a run is older than the head, or a check is red at the head. The readers say which and stop nothing.
