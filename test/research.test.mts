@@ -861,6 +861,19 @@ test('a run that was cut off is known by a last round with no line for what stop
   assert.equal(opened(nested, 'rounds'), 'rounds: 1, the last on 2026-01-15, not stopped')
 })
 
+test('a round is stopped by a line at no indent with its dash or without it, and by none that is indented, stands in a fence or says nothing after the colon', () => {
+  const rounds = (...below: string[]) => opened(withFull({ 'research/gateway-limits/log.md': ['# The log', '', '## Round 1, 2026-01-15', '', '- Open: Q1', ...below, ''].join('\n') }), 'rounds')
+  const notStopped = 'rounds: 1, the last on 2026-01-15, not stopped'
+
+  assert.equal(rounds('- Stopped: every question was answered'), 'rounds: 1, the last on 2026-01-15, stopped: every question was answered')
+  assert.equal(rounds('', 'Stopped: every question was answered'), 'rounds: 1, the last on 2026-01-15, stopped: every question was answered')
+  assert.equal(rounds('  Stopped: every question was answered'), notStopped)
+  assert.equal(rounds('  - Stopped: every question was answered'), notStopped)
+  assert.equal(rounds('', '```', 'Stopped: every question was answered', '```'), notStopped)
+  assert.equal(rounds('', 'Stopped: '), notStopped)
+  assert.equal(rounds('', 'The run was not Stopped: it was cut off'), notStopped)
+})
+
 test('a round is an entry of the log that opens with its number and its date, and one shown in a fenced block or written another way is none', () => {
   const log = ['# The log', '', '## Round 4, 2026-01-12', '', '- Stopped: at the cap of its depth', '', '```', '## Round 9, 2026-01-14', '- Stopped: shown as an example', '```', '', '## Round five, 2026-01-14', '## Round 6', '### Round 7, 2026-01-14', '  - Stopped: nested under nothing', ''].join('\n')
   const root = withFull({ 'research/gateway-limits/log.md': log })
