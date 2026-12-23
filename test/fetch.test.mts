@@ -249,7 +249,7 @@ test('--repo takes the name of a registered repo and wins over the repo a refere
 test('a remote that the connection cannot read is as none: on another host, on the host of its own that the connection names, or no text', NEEDS_STAND_IN, () => {
   const inItsFolder = { read: '88', repo: undefined, in: 'web' }
 
-  for (const remote of ['https://code.acme.example/acme/web.git', 7, '']) assert.deepEqual(asked(serving(['web'], [{ name: 'web', remote }]), HERE, 'pr', '88'), inItsFolder, String(remote))
+  for (const remote of ['https://code.acme.example/acme/web.git', [WEB_KNOWN.remote], 7, '']) assert.deepEqual(asked(serving(['web'], [{ name: 'web', remote }]), HERE, 'pr', '88'), inItsFolder, String(remote))
   assert.deepEqual(asked(serving(['web'], [WEB_KNOWN], { host: 'code.acme.example' }), HERE, 'pr', '88'), inItsFolder)
   assert.deepEqual(asked(serving(['web'], [WEB_KNOWN], { host: 'github.com' }), HERE, 'pr', '88').repo, 'github.com/acme-shop/storefront')
 })
