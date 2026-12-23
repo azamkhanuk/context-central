@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { writeFileSync } from 'node:fs'
+import { symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { NEEDS_STAND_IN, SOLO_CONFIG, SOLO_STATE, disposable, git, hook, makeTree, run, solo, standIns } from './helpers.mts'
@@ -18,7 +18,7 @@ const index = (one: Checkout, ...flags: string[]) => run(['index', ...flags], { 
 const rowOf = (text: string) => text.split('\n').find(line => line.startsWith('- PROJ-12 |'))
 const proved = (one: Checkout, exit = 0) => run(['proof', 'PROJ-12', '--check', './check.sh', '--exit', String(exit)], { cwd: one.main, env: one.env })
 const context = (result: Result) => (JSON.parse(result.stdout) as HookOutput).hookSpecificOutput.additionalContext
-const atStart = (one: Checkout, env: Env = one.env) => hook('session-start', { session_id: 's1', cwd: one.main, hook_event_name: 'SessionStart', source: 'startup' }, { env: { CONTEXT_CENTRAL_STATE_DIR: tree(makeTree({})), ...env } })
+const atStart = (one: Checkout, env: Env = one.env, cwd = one.main) => hook('session-start', { session_id: 's1', cwd, hook_event_name: 'SessionStart', source: 'startup' }, { env: { CONTEXT_CENTRAL_STATE_DIR: tree(makeTree({})), ...env } })
 
 function changed(one: Checkout) {
   writeFileSync(join(one.main, 'src/app.js'), 'export const limited = true\n')
@@ -35,6 +35,20 @@ test('the row of an item whose proof is older than the head ends with those word
   assert.equal(whole, ROW)
   assert.equal(rowOf(index(one).stdout), `${ROW} | proof: older than the head`)
   assert.equal(rowOf(context(atStart(one))), `- PROJ-12 | Rate limit the gateway | ${join(one.main, STATE)} | proof: older than the head`)
+})
+
+test('at session start a commit that changes only the map ages no proof, where the map is kept in git and the session names its folder by a link', () => {
+  const one = made(solo({ '.gitignore': '' }))
+  const byLink = join(one.base, 'by-link')
+  symlinkSync(one.main, byLink, 'junction')
+  proved(one)
+  writeFileSync(join(one.main, '.context-central/glossary.md'), '# Glossary\n\nA term.\n')
+  git(one, one.main, 'add', '-A')
+  git(one, one.main, 'commit', '-q', '-m', 'second')
+
+  assert.equal(rowOf(context(atStart(one, one.env, byLink))), `- PROJ-12 | Rate limit the gateway | ${join(byLink, STATE)}`)
+  changed(one)
+  assert.equal(rowOf(context(atStart(one, one.env, byLink))), `- PROJ-12 | Rate limit the gateway | ${join(byLink, STATE)} | proof: older than the head`)
 })
 
 test('the words on a row say which of the four things is so, and an item with nothing built has none', () => {

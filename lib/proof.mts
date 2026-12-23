@@ -10,7 +10,7 @@ import { PROOF_FILE, folderAt, folderToSaveIn, hubPath, makeFolder } from './nod
 import { listResearches } from './research.mts'
 import { CMD_LAUNCHER_FILE, LAUNCHER_ATTRIBUTES_FILE, LAUNCHER_FILE } from './templates.mts'
 import { localDate } from './text.mts'
-import { asked, holds, inTree } from './worktree.mts'
+import { asked, holds, inTree, linkedWorkTree, realPathOf } from './worktree.mts'
 import type { Env } from './cli.mts'
 import type { Estate, Repo } from './estate.mts'
 import type { WorkItem } from './nodes.mts'
@@ -63,7 +63,7 @@ export function recordRun(estate: Estate, item: WorkItem, repo: Repo, folder: st
   const dirRel = folderToSaveIn(estate, item)
   const head = headOf(folder, env)
   const changed = head && asked(folder, ['status', '--porcelain', '--untracked-files=normal', '--', '.', ...mapsOwnFiles(estate, folder)], env)
-  if (!head || !changed || changed.status !== 0) throw new PluginError(`git gave no answer in ${folder}, so nothing was recorded`)
+  if (!head || !changed || changed.status !== 0) throw noAnswerIn(folder)
   const run: Run = { repo: repo.name, check, exit, ...head, dirty: changed.stdout !== '', date: localDate(env).day, system: `${platform()} ${arch()}` }
   locked(estate.mapDir, () => {
     const path = join(makeFolder(estate.mapDir, dirRel), PROOF_FILE)
@@ -71,6 +71,10 @@ export function recordRun(estate: Estate, item: WorkItem, repo: Repo, folder: st
     writeWhole(path, `${held}${held === '' || held.endsWith('\n') ? '' : '\n'}${JSON.stringify(run)}\n`)
   })
   return run
+}
+
+export function noAnswerIn(folder: string) {
+  return new PluginError(`git gave no answer in ${folder}, so nothing was recorded`)
 }
 
 export function unproven(estate: Estate, item: WorkItem, env: Env, until = Infinity): Unproven[] {
@@ -208,11 +212,14 @@ function headOf(folder: string, env: Env) {
 }
 
 function mapsOwnFiles(estate: Estate, folder: string) {
-  const { layout, mapDir, configPath, config, workTree } = estate
+  const { layout, mapDir, configPath, config, estateRoot } = estate
+  const [here, root] = [realPathOf(folder), realPathOf(estateRoot)]
+  const tree = linkedWorkTree(here)
   const folders = () => [...config.nodeDirs, config.workDir, ...listResearches(estate).map(research => research.dirRel)]
   const own = layout === 'inner' ? [mapDir] : [...[...folders(), LAUNCHER_FILE, CMD_LAUNCHER_FILE, LAUNCHER_ATTRIBUTES_FILE].map(rel => join(mapDir, rel)), configPath, glossaryPath(estate)]
   return [...own, hubPath(estate)]
-    .map(path => (workTree ? inTree(workTree, path) : path))
-    .filter(path => holds(folder, path) && relative(folder, path) !== '')
-    .map(path => `:(exclude)${relative(folder, path).split(sep).join('/')}`)
+    .map(path => resolve(root, relative(estateRoot, path)))
+    .map(path => (tree ? inTree(tree, path) : path))
+    .filter(path => holds(here, path) && relative(here, path) !== '')
+    .map(path => `:(exclude)${relative(here, path).split(sep).join('/')}`)
 }

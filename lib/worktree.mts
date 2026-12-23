@@ -10,6 +10,8 @@ export interface WorkTree {
 
 const GIT = '.git'
 const GITDIR = /^gitdir:\s*(.+?)\s*$/m
+const LISTED_ROOT = /^worktree (.+)$/gm
+const LISTED_BARE = /^bare$/m
 const GIT_TIMEOUT_MS = 5000
 const GIT_ANSWER_BYTES = 256 * 1024 * 1024
 const NOT_SO = 1
@@ -49,14 +51,19 @@ export function checkoutsUnder(dir: string) {
 }
 
 export function sameFolderIn(given: string, folder: string, env: Env) {
-  const [there, here] = [given, folder].map(dir => placeInCheckout(dir, env))
-  const common = here && idOf(here.common)
-  return there && common && idOf(there.common) === common ? resolve(there.root, here.within) : null
+  const [common, within] = gitSays(folder, ['--git-common-dir', '--show-prefix'], env)
+  const [itsCommon, root] = gitSays(given, ['--git-common-dir', '--show-toplevel'], env)
+  const id = common && idOf(resolve(realPathOf(folder), common))
+  return id && root && idOf(resolve(realPathOf(given), itsCommon)) === id ? resolve(root, within) : null
 }
 
-export function otherCheckouts(folder: string) {
-  const here = checkoutAround(realPathOf(folder))
-  return here?.main ? [here.main, ...workTreesOf(here.main)].filter(root => idOf(root) !== idOf(here.root)) : []
+export function hasOtherWorkTrees(folder: string, env: Env): boolean | null {
+  const own = gitSays(folder, ['--git-dir', '--git-common-dir'], env).map(dir => idOf(resolve(realPathOf(folder), dir)))
+  const { status, stdout } = asked(folder, ['worktree', 'list', '--porcelain'], env)
+  if (status !== 0) return null
+  const linked = [...stdout.matchAll(LISTED_ROOT)].flatMap(([, root]) => adminFolder(root) ?? []).map(idOf)
+  const mainIsBare = LISTED_BARE.test(stdout.split('\n\n')[0])
+  return linked.some(admin => admin !== own[0]) || (own[0] !== own[1] && !mainIsBare)
 }
 
 export function workTreesOf(main: string) {
@@ -135,15 +142,14 @@ function checkoutAbove(start: string) {
   }
 }
 
-function placeInCheckout(dir: string, env: Env) {
-  const { status, stdout } = asked(dir, ['rev-parse', '--git-common-dir', '--show-toplevel', '--show-prefix'], env)
-  const [common, root, within] = (stdout ?? '').split('\n')
-  return status === 0 && common && root ? { common: resolve(realPathOf(dir), common), root, within } : null
+function gitSays(dir: string, flags: string[], env: Env) {
+  const { status, stdout } = asked(dir, ['rev-parse', ...flags], env)
+  return status === 0 ? stdout.split('\n').slice(0, flags.length) : []
 }
 
-function realPathOf(path: string) {
+export function realPathOf(path: string) {
   try {
-    return realpathSync(path)
+    return realpathSync.native(path)
   } catch {
     return path
   }
