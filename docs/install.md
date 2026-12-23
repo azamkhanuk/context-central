@@ -5,13 +5,13 @@ How to install the plugin, how a release reaches it, what decides whether it loa
 ## What it needs
 
 - Claude Code 2.1.275 or later
-- Node 22.18 or later, as `node` on the `PATH` Claude Code starts with
+- Node 24.3 or later, as `node` on the `PATH` Claude Code starts with
 - macOS, Linux (WSL included) or Windows
 - on Windows, Git for Windows as well
 
 There are no runtime dependencies. It is written in TypeScript, which Node runs as it is: nothing is compiled or installed.
 
-With no `node` on that `PATH`, Claude Code reports each time a hook would run that it could not be started, with `Executable not found in $PATH: "node"`, and the session goes on without the index and the pointers. With a Node older than 22.18 the plugin says so itself. At session start it is one line to you, `context-central: this is Node <version>; the plugin needs Node 22.18 or later. Its hooks stay quiet until then.` Any command prints the first of those two sentences and exits 1, and at a prompt nothing is said.
+With no `node` on that `PATH`, Claude Code reports each time a hook would run that it could not be started, with `Executable not found in $PATH: "node"`, and the session goes on without the index and the pointers. With a Node older than 24.3 the plugin says so itself. At session start it is one line to you, `context-central: this is Node <version>; the plugin needs Node 24.3 or later. Its hooks stay quiet until then.` Any command prints the first of those two sentences and exits 1, and at a prompt nothing is said.
 
 On Windows it has been tried only on GitHub's Windows machines, not in a live Claude Code session. [Working from a terminal](terminal.md#on-windows) lists what was shown there, and [What it does not do](limits.md) lists what was not.
 
@@ -48,7 +48,7 @@ The research skill can be installed by itself, with no plugin, from a clone of t
 
 From 0.22.0 the plugin works on the GitHub Copilot command line, and there it follows Copilot's own ways. The folder holds a side for each host over one shared core. The core is the command and the seven skills. Claude Code's side is its manifest, its hooks file and its agents, as they were. Copilot's side is a manifest of its own, `plugin.json` at the folder's root in the Agent Plugins form, and a folder `com.github.copilot/` with a hooks file in Copilot's own form and the five agents with heads in Copilot's words. Copilot loads its own side and the skills, and nothing of Claude Code's.
 
-**What it needs.** The Copilot command line 1.0.116 or later, the version everything below was shown on, and Node 22.18 or later as `node` on the `PATH` Copilot starts with. It has been run there on macOS alone.
+**What it needs.** The Copilot command line 1.0.116 or later, the version everything below was shown on, and Node 24.3 or later as `node` on the `PATH` Copilot starts with. It has been run there on macOS alone.
 
 **Install.** From a shell:
 

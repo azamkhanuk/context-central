@@ -4,7 +4,7 @@ A fault you have found is welcome as an issue: the bug report form asks for what
 
 ## The checks
 
-The plugin needs Node 22.18 or later and has no dependencies at run time. `npm install` brings in the type checker and Node's types, which only `npm run typecheck` needs.
+The plugin needs Node 24.3 or later and has no dependencies at run time. `npm install` brings in the type checker and Node's types, which only `npm run typecheck` needs.
 
 ```sh
 npm test                    # every test, through the command line as a process
@@ -12,7 +12,7 @@ npm run typecheck           # must stay clean
 claude plugin validate .    # must pass
 ```
 
-One test file alone is `node --test test/<name>.test.mts`. A pull request is run on Linux, macOS and Windows, and the job named `gate` says whether every one of them passed.
+One test file alone is `node --test test/<name>.test.mts`. A pull request is run on Linux and Windows, and the job named `gate` says whether every check passed. The author runs the tests on macOS.
 
 The eval suite is apart from these checks. `npm run evals` starts paid sessions on your own Claude account, so it is run by hand, never by the checks, and no pull request waits on a score. What the tests hold of it is free: the files of each case, and that its scaffold makes an estate the hooks answer for. [The eval suite](docs/evals.md) says how to run it and how to add a case.
 

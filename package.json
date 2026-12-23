@@ -4,7 +4,7 @@
   "description": "A context map for Claude Code: routes a task to the right notes and keeps work in flight in small state files.",
   "license": "MIT",
   "engines": {
-    "node": ">=22.18"
+    "node": ">=24.3"
   },
   "bin": {
     "context-central": "bin/context-central"
@@ -15,7 +15,7 @@
     "evals": "node scripts/run-evals.mts"
   },
   "devDependencies": {
-    "@types/node": "^22.18.0",
+    "@types/node": "^24.3.0",
     "typescript": "^5.8.0"
   }
 }

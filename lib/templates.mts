@@ -253,7 +253,7 @@ exec node "$cli" "$@"
 `
 }
 
-const NO_NODE = `${PLUGIN}: node was not found on the PATH. Install Node 22.18 or later.`
+const NO_NODE = `${PLUGIN}: node was not found on the PATH. Install Node 24.3 or later.`
 const NO_PLUGIN = [
   `${PLUGIN}: the plugin was not found. Add its marketplace with claude plugin marketplace add ${MARKETPLACE_REPOS['claude-code']}, then: claude plugin install ${PLUGIN}@${MARKETPLACE}`,
   `On Copilot, add its marketplace with copilot plugin marketplace add ${MARKETPLACE_REPOS.copilot}, then: copilot plugin install ${PLUGIN}@${MARKETPLACE}. Or set CONTEXT_CENTRAL_CLI to the path of its bin/${PLUGIN} file.`,

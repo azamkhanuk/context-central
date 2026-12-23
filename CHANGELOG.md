@@ -2,6 +2,22 @@
 
 Each release of context-central, newest first. The version is the one in `.claude-plugin/plugin.json`, which `plugin.json` at the root carries too from 0.22.0. An installed copy stays on its release until `claude plugin update` finds a newer one under the id it was installed as, `context-central@azamkhanuk` or, for a copy installed before 0.14.0, `context-central@context-central`, or until auto-update does where that is on.
 
+## 0.25.0 - 2026-12-22
+
+The plugin needs Node 24.3 or later, where it needed 22.18. Nothing else changes in what the commands, the hooks, the skills or the agents do.
+
+- **Needs Node 24.3 or later.** On an older Node, 22 among them, a command says so in one line and exits 1, and the hooks stay quiet apart from one message at the start of a session. 24.3 is the first Node 24 that runs TypeScript with no warning. Node 22 is maintained until April 2027: to stay on it, stay on 0.24.1.
+- **Why.** Node 22 strips the types from the plugin's TypeScript at every start, and Node 24 keeps the result. Printing the help took about 90 ms on Node 22.24.0 and 40 to 50 ms on Node 24.3.0, on the one Mac it was measured on, and a hook starts the plugin at every prompt.
+- **The checks** on GitHub run the tests on Linux and Windows with Node 24, where they ran them on Linux, macOS and Windows with Node 22 and 24. The author works on a Mac and runs the tests there. The plugin supports macOS as before. The job that shows what a Node too old is told now runs Node 22.
+
+What was shown: on macOS every test that runs there passes on Node 24.3.0. Node 22.24.0 and 24.2.0 were each run there too: a command printed the one line, a prompt was given nothing, and a session's start was given the message.
+
+For a map that already exists:
+
+- On a Node older than 24.3 the commands stop and the hooks stay quiet, so upgrade Node before the plugin. The `node` that counts is the one on the `PATH` your host starts with.
+- A launcher saved by an earlier release names Node 22.18 in the line it prints where it finds no `node`. `wrapper --write` says that it differs from the one this release writes: delete it and run the command again to renew it.
+- Nothing else changes: no file of the map is rewritten, and no setting is new.
+
 ## 0.24.1 - 2026-12-22
 
 `fetch` says how a connection's program failed as it says it of a page's `curl`. Nothing changes in what the hooks, the skills or the agents do.

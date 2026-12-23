@@ -3,7 +3,7 @@ const { existsSync } = require('fs')
 const { join } = require('path')
 const { pathToFileURL } = require('url')
 
-const NEEDS = [22, 18]
+const NEEDS = [24, 3]
 const [major, minor] = process.versions.node.split('.').map(Number)
 
 if (major < NEEDS[0] || (major === NEEDS[0] && minor < NEEDS[1])) {
@@ -16,9 +16,8 @@ if (major < NEEDS[0] || (major === NEEDS[0] && minor < NEEDS[1])) {
     console.log(JSON.stringify({ systemMessage: message + ' Its hooks stay quiet until then.' }))
   }
 } else {
-  const nodeModule = require('module')
-  // Node 24 keeps the stripped TypeScript in its compile cache, so a start costs what plain JavaScript did.
-  if (nodeModule.enableCompileCache) nodeModule.enableCompileCache()
+  // The compile cache keeps the stripped TypeScript, so a start costs what plain JavaScript would.
+  require('module').enableCompileCache()
   const lib = join(__dirname, '..', 'lib')
   import(pathToFileURL(join(lib, existsSync(join(lib, 'cli.mts')) ? 'cli.mts' : 'cli.mjs')).href)
     .then(cli => cli.main(process.argv.slice(2)))

@@ -120,7 +120,7 @@ npx skills add <a clone of context-central> --skill research -a claude-code
 npm install -g <a clone of context-central>
 ```
 
-The command can also come from the package each release carries from 0.21.0, a file npm installs, made at release with the types taken out: `npm install -g ./context-central-0.21.0.tgz`. It is attached to the release on GitHub and published to no registry. Either way it needs Node 22.18 or later, as the skill's `compatibility` line says.
+The command can also come from the package each release carries from 0.21.0, a file npm installs, made at release with the types taken out: `npm install -g ./context-central-0.21.0.tgz`. It is attached to the release on GitHub and published to no registry. Either way it needs Node 24.3 or later, as the skill's `compatibility` line says.
 
 Taken alone, the skill asks that it work as it does with the plugin, save for two things. It names no step at the end, and gives the next things to do in plain words, such as handing the folder to whoever plans the work. And it holds none of the plugin's agents: each kind of reading is to go to a subagent of the host, whose prompt holds the agent's brief from the skill's `references/` folder, whole. In the three runs of release 0.21.0 taken alone on Claude Code, each named no step, but one swept its connection and no prompt held a brief whole; [the changelog](../CHANGELOG.md) has each run.
 

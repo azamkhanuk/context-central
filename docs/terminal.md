@@ -32,9 +32,9 @@ Outside a session the CLI is not on your `PATH`, so the map can hold a small lau
 
 ## On Windows
 
-Windows needs Node 22.18 or later and Git for Windows. A session's Bash tool there is Git Bash, and that is where the skills call `context-central`.
+Windows needs Node 24.3 or later and Git for Windows. A session's Bash tool there is Git Bash, and that is where the skills call `context-central`.
 
-What the checks have shown on GitHub's Windows machines, with Node 22 and 24:
+What the checks have shown on GitHub's Windows machines, with Node 24:
 
 - the commands, run as a process
 - both hooks answering when started as the hooks manifest declares them

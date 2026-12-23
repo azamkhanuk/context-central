@@ -4,7 +4,7 @@ A plugin for Claude Code and, from 0.22.0, the GitHub Copilot command line: a CL
 
 ## Checks
 
-- One test file: `node --test test/<name>.test.mts`. All of them: `npm test`.
+- One test file: `node --test test/<name>.test.mts`. All of them: `npm test`. Run it on a Mac before a merge, since the checks on GitHub have no macOS job.
 - Types: `npm run typecheck`. It must stay clean.
 - Manifests: `claude plugin validate .`. It must pass.
 - Before any push: `node scripts/scan-names.mts <names-file>`. It must exit 0.
@@ -18,7 +18,7 @@ This repository is public-safe. Nothing in it, and no commit message, may name a
 - Every tracked text file is LF, pinned in `.gitattributes`.
 - TypeScript in `.mts` files, checked in strict mode and run by Node as it is: nothing is compiled, and `tsc` only checks. So only syntax Node can strip: no `enum`, no `namespace`, no parameter properties, `import type` for a type, and imports that end in `.mts`.
 - No `any` and no `@ts-` comments. A cast only where data comes in from outside: parsed JSON, flags, a caught error, the environment. A type lives beside the code that makes the thing.
-- Node 22.18 or later, Node built-ins only. `bin/context-central` is the one JavaScript file: it has to run on a Node too old for the rest, to say so. Flags are parsed with `parseArgs` from `node:util`.
+- Node 24.3 or later, Node built-ins only. `bin/context-central` is the one JavaScript file: it has to run on a Node too old for the rest, to say so. Flags are parsed with `parseArgs` from `node:util`.
 - A command is `lib/commands/<name>.mts` exporting `summary` and `run(args, io)`. The router finds it by file name; nothing registers it.
 - `io` is `{ cwd, env, nodeVersion, out, err, readStdin }`. Commands never touch `process` directly.
 - Expected failures throw `PluginError` (exit 1) or `UsageError` (exit 2) from `lib/errors.mts`. Exit 0 means fine.
@@ -49,7 +49,7 @@ This repository is public-safe. Nothing in it, and no commit message, may name a
 - Test through the CLI as a process: `run()` and `hook()` in `test/helpers.mts`, against a tree made with `acme()` or `makeTree()`. Never import a module under test.
 - Expected values are literals or come from the fixture, never from re-running the code's own logic.
 - A skill or an agent is tested where it meets the CLI: its frontmatter, and each command, flag, setting, file or printed line it names. Its wording is not pinned by a test: what a session does with it is shown by a run.
-- The checks run on Linux, macOS and Windows. Build an expected path with `join`. A test that cannot run on a system is skipped there with its reason, through `notOnWindows` or `onlyOnWindows` in `test/helpers.mts`.
+- The tests run on Linux and Windows on GitHub, and on macOS on the author's machine. Build an expected path with `join`. A test that cannot run on a system is skipped there with its reason, through `notOnWindows` or `onlyOnWindows` in `test/helpers.mts`.
 
 ## Writing
 
