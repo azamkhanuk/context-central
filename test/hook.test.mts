@@ -893,11 +893,15 @@ test('a node given among others that share its identifier is not given again by 
   silent(second('front-gate'))
 })
 
-test('a prompt that is a number alone is given nothing', () => {
-  const root = tree(acme({ 'concepts/42.md': '# 42\n' }))
+test('a prompt that is a number alone is given nothing and leaves the active item as it was, though a note and a work item bear the number', () => {
+  const root = tree(acme({ 'concepts/42.md': '# 42\n', 'work/42/STATE.md': '---\nitem: 42\ntitle: Cap the calls\nstatus: active\n---\n# 42\n' }))
+  const dir = stateDir()
+  const prompted = (prompt: string) => fire('user-prompt-submit', { session_id: 's1', cwd: root, prompt }, { CONTEXT_CENTRAL_STATE_DIR: dir })
 
-  silent(fire('user-prompt-submit', { session_id: 's1', cwd: root, prompt: '42' }))
-  silent(fire('user-prompt-submit', { session_id: 's1', cwd: root, prompt: 'the 42?' }))
+  assert.equal(context(prompted('PROJ-12')), acmePointers(root))
+  silent(prompted('42'))
+  silent(prompted('the 42?'))
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, 's1.json'), 'utf8')) as unknown, { delivered: ['item:PROJ-12'], active: 'PROJ-12' })
 })
 
 test("a work item's design is a pointer in the hook's answer too", () => {
