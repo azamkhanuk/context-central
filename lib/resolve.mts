@@ -99,6 +99,7 @@ const UNANSWERED_MAX = 3
 const DIGITS_ALONE = /^\d+$/
 const NUMBERED = /^(\d+)-/
 const DATED = /^\d{4}-\d{2}-\d{2}/
+const A_LETTER = /\p{L}/u
 const BY_WORDS: Route[] = ['text', 'id', 'name', 'term', 'code']
 const BY_NODE: Route[] = ['id', 'name', 'code']
 const IN_BACKTICKS = /`([^`\n]+)`/g
@@ -122,7 +123,7 @@ const STOP_WORDS = new Set(
 export function resolveQuery(estate: Estate, query: string, { max = estate.config.budgets.resolveMax, plainWords = true, weighed = false, itemWords = false, researches = false, numberedItems = false }: { max?: number; plainWords?: boolean; weighed?: boolean; itemWords?: boolean; researches?: boolean; numberedItems?: boolean } = {}): Resolution | null {
   const research = researches ? byResearch(estate, query) : null
   if (research) return research
-  if (numberAlone(estate, query)) return numberedItems ? byWholeItemName(estate, query, max) : null
+  if (numberAlone(estate, query)) return numberedItems || A_LETTER.test(query) ? byWholeItemName(estate, query.trim(), max) : null
   const byText = (behindTheBest: boolean) => (...asked: [Estate, string, number]) => byFreeText(...asked, { weighed, behindTheBest })
   const routes = [byWorkItem, ...(plainWords ? [byItemNameOrTitle] : []), byLink, byRepoName, ...(plainWords ? [byText(false)] : []), ...(itemWords ? [byItemWords] : []), ...(plainWords ? [byIdentifier, byNodeName, byGlossaryTerm, byOneWordIdentifier, byCodeName, byText(true)] : [])]
   for (const route of routes) {
