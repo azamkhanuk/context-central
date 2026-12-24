@@ -113,6 +113,14 @@ export interface NewResearch {
   reading?: string
 }
 
+export function pageTemplate(title: string, subject: string) {
+  return `# ${title}: ${subject}
+
+The facts here came from [the fact sheet](index.md) word for word, and the sheet lists their numbers.
+
+`
+}
+
 export function researchTemplates({ name, title, item, reading }: NewResearch): Record<string, string> {
   return {
     'index.md': `---

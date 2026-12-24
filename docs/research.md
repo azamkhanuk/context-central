@@ -18,7 +18,7 @@ research/gateway-limits/
   sources/       every source in full, saved before anything is drawn from it and never edited
 ```
 
-**The fact sheet** opens by saying how to read the folder, for a reader that knows nothing of the plugin. Then come the questions, the day to check it again by, what was not reached, the facts that stand and the sources, each with its kind. Past `budgets.researchSheetBytes`, 16,000 bytes unless set, the facts move to pages by subject, which the sheet links. Where `research open` says that day has passed, the first line of the reply of a run on the research says so, with the new day where the run wrote one.
+**The fact sheet** opens by saying how to read the folder, for a reader that knows nothing of the plugin. Then come the questions, the day to check it again by, what was not reached, the facts that stand and the sources, each with its kind. Past `budgets.researchSheetBytes`, 16,000 bytes unless set, the run moves facts to pages by subject with `context-central research split <name> <subject> <fact>...`, word for word, and the sheet lists each page with the numbers it holds. Where `research open` says that day has passed, the first line of the reply of a run on the research says so, with the new day where the run wrote one.
 
 **A fact** is one thing in one sentence, with its number, its mark and every source that says it:
 

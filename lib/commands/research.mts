@@ -2,15 +2,17 @@ import { readdirSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { citedIn, judgedIn } from '../citations.mts'
+import { awaitsTaking } from '../drafts.mts'
 import { PluginError, UsageError } from '../errors.mts'
 import { repoAt, repoFolder, requireEstate } from '../estate.mts'
 import { handOver, linkedItemSources } from '../handover.mts'
 import { locked, writeWhole } from '../lock.mts'
 import { onPath } from '../machine.mts'
 import { EVIDENCE_DIR, findWorkItem, makeFolder, nextSourceNumber } from '../nodes.mts'
-import { NAME_ANOTHER, SHEET_FILE, readResearch, readingTemplateOf, requireResearch, researchTaken } from '../research.mts'
+import { NAME_ANOTHER, SHEET_FILE, pageNamed, readResearch, readingTemplateOf, requireResearch, researchTaken } from '../research.mts'
+import { askedFacts, numbered, splitFacts } from '../split.mts'
 import { researchTemplates } from '../templates.mts'
-import { formatBytes, localDate, plural } from '../text.mts'
+import { formatBytes, joined, localDate, plural } from '../text.mts'
 import { asked, gitTracks } from '../worktree.mts'
 import type { Cited, Judged } from '../citations.mts'
 import type { Env, Io } from '../cli.mts'
@@ -46,10 +48,10 @@ interface Compared {
   at: string
 }
 
-export const summary = 'Research folders: new <name>, open <name>, moved <name>, handover <name> <folder>'
+export const summary = 'Research folders: new <name>, open <name>, moved <name>, split <name> <subject> <fact>..., handover <name> <folder>'
 
-const USAGE = 'expected one of: new <name> [--title <title>] [--item <item>] [--json], open <name> [--json], moved <name> [--json], handover <name> <folder> [--without <kind>]... [--reading]'
-const ACTIONS: Record<string, string[]> = { new: ['title', 'item', 'json'], open: ['json'], moved: ['json'], handover: ['without', 'reading'] }
+const USAGE = 'expected one of: new <name> [--title <title>] [--item <item>] [--json], open <name> [--json], moved <name> [--json], split <name> <subject> <fact>..., handover <name> <folder> [--without <kind>]... [--reading]'
+const ACTIONS: Record<string, string[]> = { new: ['title', 'item', 'json'], open: ['json'], moved: ['json'], split: [], handover: ['without', 'reading'] }
 const A_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?$/
 const A_LINE_BREAK = /[\r\n\u0085\u2028\u2029]/
 const NEVER_LISTED = 'node_modules'
@@ -64,11 +66,13 @@ export function run(args: string[], io: Io) {
     options: { title: { type: 'string' }, item: { type: 'string' }, json: { type: 'boolean' }, without: { type: 'string', multiple: true }, reading: { type: 'boolean' } },
   })
   const [action, name, ...more] = positionals
-  if (!Object.hasOwn(ACTIONS, action ?? '') || more.length !== (action === 'handover' ? 1 : 0) || name === undefined) throw new UsageError(USAGE)
+  const enough = action === 'split' ? more.length > 1 : more.length === (action === 'handover' ? 1 : 0)
+  if (!Object.hasOwn(ACTIONS, action ?? '') || !enough || name === undefined) throw new UsageError(USAGE)
   const misplaced = Object.keys(values).find(flag => !ACTIONS[action].includes(flag))
   if (misplaced) throw new UsageError(`--${misplaced} does not go with ${action}`)
   if (action === 'open') return open(requireEstate(io), name, values.json, io)
   if (action === 'moved') return moved(requireEstate(io), name, values.json, io)
+  if (action === 'split') return split(name, more[0], more.slice(1), io)
   if (action === 'handover') return handover(requireEstate(io), name, more[0], values, io)
   if (!A_NAME.test(name)) throw new UsageError('a research name is letters, digits, dots, dashes and underscores, opens with a letter or a digit and does not end in a dot, for example gateway-limits')
   if (values.title !== undefined && A_LINE_BREAK.test(values.title)) throw new UsageError('a title is one line')
@@ -174,9 +178,6 @@ function aNumber({ config }: Estate, key: 'researchSheetBytes' | 'researchStable
 
 function said({ name, title, item, facts, sources, rounds, checkAgain, sheet, dates }: Standing) {
   const stand = facts.stand === 1 ? '1 stands' : `${facts.stand || 'none'} stand`
-  const size = formatBytes(sheet.bytes)
-  const limit = formatBytes(sheet.limit)
-  const past = sheet.bytes > sheet.limit
   return [
     `research ${name}: ${title}`,
     ...(item ? [`item: ${item}`] : []),
@@ -184,11 +185,16 @@ function said({ name, title, item, facts, sources, rounds, checkAgain, sheet, da
     `sources: ${sources.saved || 'none'} saved${sources.item ? `, ${sources.item.linked || 'none'} linked from ${item}` : ''}; the next is ${sources.next}${sources.item ? `, and ${sources.item.next} in ${item}` : ''}`,
     `rounds: ${rounds.day === null ? 'none' : `${rounds.last}, the last on ${rounds.day}, ${rounds.stopped === null ? 'not stopped' : `stopped: ${rounds.stopped}`}`}`,
     `check again by: ${checkAgain === null ? 'no date on the sheet' : `${checkAgain.day}, ${off(checkAgain.daysOff)}`}`,
-    past
-      ? `sheet: ${size}, past ${limit}: its facts go to ${sheet.pages > 0 ? `its ${plural(sheet.pages, 'page')}` : 'pages'} by subject`
-      : `sheet: ${size} of ${limit}${sheet.pages > 0 ? `, and ${plural(sheet.pages, 'page')} by subject` : ''}`,
+    sizeOf(sheet),
     `dates: today is ${dates.today}, ${plural(dates.stable.days, 'day')} on is ${dates.stable.day}, ${plural(dates.moving.days, 'day')} on is ${dates.moving.day}`,
   ]
+}
+
+function sizeOf({ bytes, limit, pages }: Standing['sheet']) {
+  const size = `sheet: ${formatBytes(bytes)}`
+  const counted = plural(pages, 'page')
+  if (bytes > limit) return `${size}, past ${formatBytes(limit)}: its facts go to ${pages > 0 ? `its ${counted}` : 'pages'} by subject`
+  return `${size} of ${formatBytes(limit)}${pages > 0 ? `, and ${counted} by subject` : ''}`
 }
 
 function off(days: number) {
@@ -251,6 +257,24 @@ function counted(compared: Compared[]) {
   return `${which} moved since the commit ${many ? 'they were' : 'it was'} read at.${notCompared}`
 }
 
+function split(name: string, subject: string, facts: string[], io: Io) {
+  const page = pageNamed(subject)
+  const asked = askedFacts(facts)
+  const estate = requireEstate(io)
+  const { dirRel, sheet } = requireResearch(estate, name)
+  const waiting = [sheet.rel, `${dirRel}/${page}`].find(rel => awaitsTaking(estate, io.env, rel))
+  if (waiting) throw new PluginError(`${waiting} has a draft in this work tree that is not in the map yet; run context-central take, then this again`)
+  const limit = aNumber(estate, 'researchSheetBytes')
+  const done = splitFacts(estate, name, subject, asked)
+  io.out(
+    [
+      `moved ${plural(done.count, 'fact')} to ${done.page}: ${numbered(done.moved)}`,
+      ...(done.passedOver.length > 0 ? [`passed over, since the sheet does not hold them: ${numbered(done.passedOver)}`] : []),
+      sizeOf({ ...done.sheet, limit }),
+    ].join('\n'),
+  )
+}
+
 function handover(estate: Estate, name: string, folder: string, { without = [], reading = false }: { without?: string[]; reading?: boolean }, io: Io) {
   const research = requireResearch(estate, name)
   const { files, bytes, leftOut, restOnLeftOut } = handOver(estate, research, { folder: resolve(io.cwd, folder), written: folder, without: [...new Set(without)], reading })
@@ -258,11 +282,7 @@ function handover(estate: Estate, name: string, folder: string, { without = [], 
     [
       `handed over research ${research.name} to ${folder}: ${plural(files, 'file')} (${formatBytes(bytes)})`,
       ...leftOut.map(({ kind, count }) => `left out: ${plural(count, 'source')} of kind ${kind}`),
-      ...(restOnLeftOut.length > 0 ? [`${listed(restOnLeftOut.map(number => `F${number}`))} ${restOnLeftOut.length === 1 ? 'rests' : 'rest'} only on sources left out`] : []),
+      ...(restOnLeftOut.length > 0 ? [`${joined(restOnLeftOut.map(number => `F${number}`))} ${restOnLeftOut.length === 1 ? 'rests' : 'rest'} only on sources left out`] : []),
     ].join('\n'),
   )
-}
-
-function listed(names: string[]) {
-  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
 }

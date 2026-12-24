@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join, posix, relative, resolve, sep } from 'node:path'
-import { PluginError } from './errors.mts'
+import { PluginError, UsageError } from './errors.mts'
 import { filesUnder, findWorkItem, parseLinks, underNotNodes } from './nodes.mts'
 import { fenced, firstHeading, parseFrontmatter } from './text.mts'
 import { holds } from './worktree.mts'
@@ -71,6 +71,7 @@ export const LOG_FILE = 'log.md'
 export const NAME_ANOTHER = 'name another folder with "researchDir" in estate.json'
 
 const PAGE = /^facts-[a-z0-9-]+\.md$/
+const A_SUBJECT = /^(?!facts-)[a-z0-9][a-z0-9-]*$/
 const OPENS_AS_A_FACT = /^- \*\*F(\d+)\*\*/
 const FACT = /^- \*\*F(\d+)\*\* `(verified|inferred)`( `disputed`)?(?! `disputed`) \S/
 const OPENS_AS_A_ROUND = /^## Round(\s|$)/
@@ -85,6 +86,11 @@ const SUPERSEDES = /^- Supersedes F(\d+)(?:, (\d{4}-\d{2}-\d{2}): (\S.*))?/
 const ONCE = 'a number is used once across the sheet and the log'
 const LEAVES = 'a superseded fact leaves the sheet for the log'
 const LINKS_ITS_OWN = "a research links its own files, a full address and its item's saved sources"
+
+export function pageNamed(subject: string) {
+  if (!A_SUBJECT.test(subject)) throw new UsageError('a subject is small letters, digits and dashes, opens with a letter or a digit and does not open facts-, for example limits')
+  return `facts-${subject}.md`
+}
 
 export function readingTemplateOf({ estateRoot, config }: Estate) {
   if (config.readingTemplate === undefined) return undefined
@@ -260,10 +266,14 @@ function factsIn(file: Node) {
   return { facts, unread }
 }
 
-function nestedUnder(lines: string[], at: number) {
+export function endUnder(lines: string[], at: number) {
   let end = at + 1
-  while (end < lines.length && (lines[end].trim() === '' || /^[ \t]/.test(lines[end]))) end += 1
-  return lines.slice(at + 1, end).flatMap((text, offset) => (text.trim() === '' ? [] : [{ line: at + offset + 2, text: text.trim() }]))
+  for (let next = end; next < lines.length && (lines[next].trim() === '' || /^[ \t]/.test(lines[next])); next += 1) if (lines[next].trim() !== '') end = next + 1
+  return end
+}
+
+function nestedUnder(lines: string[], at: number) {
+  return lines.slice(at + 1, endUnder(lines, at)).flatMap((text, offset) => (text.trim() === '' ? [] : [{ line: at + offset + 2, text: text.trim() }]))
 }
 
 function supersedingOn({ line, text }: { line: number; text: string }): Superseding[] {
