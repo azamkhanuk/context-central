@@ -286,7 +286,7 @@ What they say, as found:
 
 ## The figures of the research cases
 
-Run on 2026-12-24 on macOS, with Claude Code 2.1.357 and `claude-sonnet-5-5`, each case three times with the plugin and no arm without it, from a copy of the plugin with its `bin` folder first on the `PATH`, on the research text of release 0.28.0 as it ships. The runs of one case were started apart, one at a time.
+Run on 2026-12-24 on macOS, with Claude Code 2.1.357 and `claude-sonnet-5-5`, each case three times with the plugin and no arm without it, from a copy of the plugin with its `bin` folder first on the `PATH`, on the research text of release 0.28.0, as it ships but for what it says of a line the person brings in, which no case has. The runs of one case were started apart, one at a time.
 
 | Case | Runs | Score | USD a run, by the host's estimate |
 |---|---|---|---|
