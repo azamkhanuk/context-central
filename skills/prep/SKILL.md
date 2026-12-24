@@ -16,12 +16,12 @@ Run `context-central draft <path>...` before a file of the map is read, edited, 
 
 ## Nobody there
 
-Nobody is there where what the person typed says so, such as "nobody is here", "leave it to run" or "do not wait for me", or where the host gives this run no way to ask the person anything. Then the run asks nothing and waits on nothing. Where what was typed says how open questions are settled, such as by the recommended answer, each is settled so, the spec says which ones were, and the run goes on to its end. Otherwise each question of step 2 is left open, and so is a ticket of step 1 that nothing reaches or that more than one connection could hold. With nothing open the run goes on to the spec. With one question open or more:
+Nobody is there where what the person typed says so, such as "nobody is here", "leave it to run" or "do not wait for me", or where the host gives this run no way to ask the person anything. Then the run asks nothing and waits for no reply. Where what was typed says how open questions are settled, such as by the recommended answer, each question of step 2 is settled so and the spec says which ones were. Otherwise each of them is left open. A ticket of step 1 that nothing reaches or that more than one connection could hold is left open either way, since nothing settled stands in for its text. With nothing open the run goes on to its end. With anything open:
 
-- **Write a note in place of the spec.** Once the item's notes, its repos' notes and the code the spec would rest on are read, and a repo's own skill for prep has run, write `notes/<YYYY-MM-DD>-open-questions.md` in the item's folder. It holds the questions, laid out as step 2 has them, the decisions no question touches, each with its reason, the test seams, what is out of scope, the code that was read, headed and laid out as the code map of step 4 is, and what a repo's own skill returned. Where the state file's Next names such a note already, bring that one up to date and make no second.
-- **Write no spec, no code map and no tracker brief**, and leave a spec that is there as it is.
-- **The state file** says in "Where it stands" that the item is not specified, or for a revision that its spec is not revised, and how many questions are open. Its Next is `/context-central:prep <item>` with the answers typed after it, with a link to the note, which is listed under "Where the detail lives" too. Then run `context-central take`.
-- **The closing answer** is step 8's, with a first line that says the same, each question under Yours to decide with its recommended answer, and as its last line `Questions: <the note>. Next: /context-central:prep <item>, with the answers typed after it.`
+- **Write a note in place of the spec.** Once the item's notes, its repos' notes and the code the spec would rest on are read, and a repo's own skill for prep has run, write `notes/<YYYY-MM-DD>-open-questions.md` in the item's folder. It holds the questions, laid out as step 2 has them, the decisions no open question touches, each with its reason, the test seams, what is out of scope, the code that was read, headed and laid out as the code map of step 4 is, and what a repo's own skill returned. Where the state file names such a note already and the spec does not hold its answers yet, bring that one up to date and make no second: a question answered since goes with the decisions, and one still open keeps its number.
+- **Write no spec, no code map, no term in the glossary and no tracker brief**, and leave a spec that is there as it is.
+- **The state file** says in "Where it stands" that the item is not specified, or for a revision that its spec is not revised, and how many questions are open, and keeps what a build wrote there, as step 7 has it. Its Next is `/context-central:prep <item>` with the answers typed after it, with a link to the note, which is listed under "Where the detail lives" too. Then run `context-central take`.
+- **The closing answer** is step 8's, with a first line that says the same, each question under Yours to decide with its number in the note and its recommended answer, and as its last line `Questions: <the note>. Next: /context-central:prep <item>, with the answers typed after it.`
 
 In every run with nobody there a map is made only where what was typed says yes to one: otherwise write nothing, and end on the lines `context-central init --plain --dry-run` printed and on `context-central init --plain`, the command that makes the map. The tracker brief is shown for the person to post, and is not posted.
 
@@ -31,7 +31,7 @@ Run `context-central resolve <item> --absolute`, with the item in quotes where i
 
 For an item that was there already, run `context-central work adopt <item>` before anything is written to it. It gives an item kept as a note of its own a state file beside that note and leaves the note as it is; for an item that has a state file it changes nothing and says so. Never pass `--all`, and never write to the older note. If the command refuses, write nothing to the item: stop and say what it said. When it adopted the item, say so in step 8.
 
-Read the state file, the `SPEC.md` beside it when there is one, the code map note where the state file lists one, the note of open questions where its Next names one, the research notes it points to, and the older note where it links one.
+Read the state file, the `SPEC.md` beside it when there is one, the code map note where the state file lists one, the note of open questions it names whose answers the spec does not hold yet, the research notes it points to, and the older note where it links one.
 
 Read the item's ticket before anything else, unless its `sources/` already holds a copy. Start with `context-central fetch ticket --item <item>`: it finds the item's ticket and the connection that ticket belongs to, and where that connection is read by fetch it saves the ticket and prints a digest. Never pick the connection yourself: an estate may hold tickets in more than one, and a guess reads the wrong system.
 
@@ -46,7 +46,7 @@ Then read the map's note of each repo the work touches, `repos/<repo>.md`, where
 
 ## 2. Ask once
 
-Where a note of open questions was read, start from it: what it settles and what the person has answered since is settled, and is not asked again. In each repo's folder run `git diff --name-only <the note's commit>`, and read again the code the note cites in a file that prints, since it may have changed.
+Where a note of open questions was read, start from it: what it settles and what the person has answered since is settled, and is not asked again. In each repo's folder run `git diff --name-only <the note's commit>`, and read again the code the note cites in a file that prints, since it may have changed, or all the code it cites where git does not know that commit.
 
 List every question the spec needs answered that neither the conversation nor the notes settle. Send them all in one message, numbered, each question on its own line and the answer you recommend under it, as `- **Recommended:** <the answer, and why>`. Wait for the reply.
 

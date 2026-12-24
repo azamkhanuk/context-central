@@ -87,13 +87,13 @@ _Avoid_: effort, level
 **Sweep**: A search of one connection for leads on the research brief's questions, through the search its entry names or its server offers. It returns leads and writes nothing.
 _Avoid_:
 
-**Lead**: Something a sweep or a source points at that may bear on a question: a title, an address, a date and why. It is fetched in full, or is a gap where nothing reaches it, and never dropped. Only two kinds may be set aside unread, with the reason: one that only a search returned, on what its own line says, and one that only sources already set aside name.
+**Lead**: Something a sweep or a source points at that may bear on a question: a title, an address, a date and why. It is fetched in full, or is a gap where nothing reaches it, and never dropped. Only two kinds may be set aside unread, with the reason: one that a search returned and no source names, on what its own line says, and one that no source names but those already set aside.
 _Avoid_:
 
 **Gap**: Something a research wanted and could not reach, written down when it is met: what was wanted, what pointed at it and how to connect it.
 _Avoid_:
 
-**Set-aside list**: The file of a research that holds what the researcher judged beside the point, each entry with its source and one line of reason. The person moves an entry in or out, and a later round keeps to those marks. The run moves one itself in a single case: an entry whose only reason is that its source was set aside, once a source that is kept names it.
+**Set-aside list**: The file of a research that holds what the researcher judged beside the point, each entry with its source and one line of reason. The person moves an entry in or out, and a later round keeps to those marks. The run brings one in itself in a single case: an entry set aside unread, once a source that is kept names it.
 _Avoid_:
 
 **Reading**: The file of a research written for the person: the four groups, pointing at fact numbers, with the recommendations and their rulings, and a dated part for each run. It is laid out by a template the estate can name.

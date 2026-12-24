@@ -198,6 +198,18 @@ test("a link to the page inside a fact, in a code fence, in another part of the 
   assert.equal(read(root, SHEET), text(...HEAD, 'See [facts-limits.md](facts-limits.md).', '', '## Facts', '', other, listing('F2'), ...facts, '', ...fence, '', '## Sources', '', '- [facts-limits.md](facts-limits.md)'))
 })
 
+test("the page's line is found below a code fence that shows a heading, and one that ends the sheet with no line end is left without one", () => {
+  const held = { [PAGE]: text(...NEW_PAGE, '- **F9** `inferred` Nine.', '  - From: F1') }
+  const fence = ['```', '## Sources', '```', '']
+  const below = filled({ [SHEET]: text(...HEAD, '## Facts', '', ...fence, listing('F9'), ...F1, ...F2), ...held })
+  const last = filled({ [SHEET]: text(...HEAD, '## Facts', '', ...F1, '', listing('F9')).trimEnd(), ...held })
+
+  for (const root of [below, last]) assert.equal(split(root, 'limits', 'F1').code, 0)
+
+  assert.equal(read(below, SHEET), text(...HEAD, '## Facts', '', ...fence, listing('F1 and F9'), ...F2))
+  assert.equal(read(last, SHEET), text(...HEAD, '## Facts', '', listing('F1 and F9')).trimEnd())
+})
+
 test('a sheet with Windows line ends keeps them, and so do its facts on the page, and a line written into a file has the ends of that file', () => {
   const windows = (content: string) => content.replaceAll('\n', '\r\n')
   const fresh = filled({ [SHEET]: windows(EVERY_FORM) })

@@ -789,7 +789,7 @@ test("a research written as the skill's layout shows it is one the plugin reads 
   assert.deepEqual(opened.slice(2, 6), [
     'facts: 4 stand, 1 superseded; the next is F11',
     'sources: 4 saved, 1 linked from PROJ-12; the next is 06, and 02 in PROJ-12',
-    'rounds: 3, the last on 2026-11-22, stopped: a round added no fact and no lead',
+    'rounds: 3, the last on 2026-11-22, stopped: the cap of the depth was reached: 3 rounds',
     'check again by: 2026-11-29, 318 days off',
   ])
   assert.equal(linted, 'ok\n')
