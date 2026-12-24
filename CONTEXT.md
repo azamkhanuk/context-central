@@ -132,6 +132,9 @@ _Avoid_: ticket, task, issue, story
 **State file**: A work item's `STATE.md`: where it stands, what is done, what is next, what blocks it, its standing traps, and where the detail lives. It is the first pointer the resolver lists for the item, and it is kept under 10,000 characters.
 _Avoid_: status file, handover, start-here note
 
+**Open questions note**: The file of a work item that prep writes in place of a spec where nobody is there to answer: each question with the answer it recommends, what no question touches, and the code it read with its commit. The state file's Next names it, and the next prep starts from it.
+_Avoid_: draft spec
+
 **Entry file**: The file a work item is entered through: its state file, or for an older item its start-here file, its single note or its README.
 _Avoid_: start file, landing file, index file
 

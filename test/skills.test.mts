@@ -417,6 +417,26 @@ test("connections --item says when no connection claims the item's ticket", () =
   assert.equal(run(['connections', '--item', 'odd'], { cwd: twoTrackers() }).stderr, 'context-central connections: more than one connection holds tickets and none claims "OTHER-1": tracker, desk\n')
 })
 
+const twoRepos = (ticket: string) => tree(makeTree({
+  'estate.json': { contextCentral: 1, name: 'acme', repos: [{ name: 'web' }, { name: 'api' }], connections: { shop: { holds: 'tickets', preset: 'github', repos: ['web'] }, back: { holds: 'tickets', preset: 'github', repos: ['api'] } } },
+  'CLAUDE.md': '# Acme\n',
+  'web/README.md': '# web\n',
+  'api/README.md': '# api\n',
+  'work/login-redirect/STATE.md': state('login-redirect', ticket),
+}))
+
+test("prep names the answer connections --item gives from outside the repos where a ticket could be held by more than one, which names one in a repo's folder", () => {
+  const root = twoRepos('#41')
+  const opens = 'more than one connection holds tickets that'
+
+  const outside = run(['connections', '--item', 'login-redirect'], { cwd: root })
+
+  assert.equal(outside.code, 1)
+  assert.ok(outside.stderr.startsWith(`context-central connections: ${opens} `), outside.stderr)
+  assert.match(run(['connections', '--item', 'login-redirect'], { cwd: join(root, 'api') }).stdout, /^back /)
+  assert.ok(step('prep', '6. Tracker brief').includes(`\`${opens}\``))
+})
+
 test('a map that records no connection says so of a reference, and its setting reads as empty', () => {
   const unrecorded = tree(makeTree({ 'estate.json': { contextCentral: 1, name: 'acme' }, 'CLAUDE.md': '# Acme\n' }))
 
