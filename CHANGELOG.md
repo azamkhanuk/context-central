@@ -41,7 +41,7 @@ For a map that already exists:
 - A prompt that is only a short name, such as `ab-12`, brings up the item of that name and makes it the session's active one, where it was given nothing.
 - Research reads up to three pages of each search of a connection. A run that stopped at the first page reads more, and one that read a longer search to its end now stops at the third page and writes a gap for the rest. It leaves an attachment for you to open.
 - A line of a set-aside list whose reason opens `unread: ` is a thing the run did not read, and a later round may bring it back. A line written before stays where it is.
-- A line you moved under Bring in under an earlier release, on whose thing no fact rests, is read once more when a run that was cut off is taken up, though a round may have read it before. Its reason then becomes `brought in by the person`.
+- A line you moved under Bring in under an earlier release, on whose thing no fact rests, is read once more when a run that was cut off is taken up, though a round may have read it before. Its reason then becomes `brought in by the person`, or stays as it was where nothing reaches the thing.
 - The usage line of `research` and its line in `help` name `split`.
 - Nothing else changes: no file of the map is rewritten, and no setting is new.
 
