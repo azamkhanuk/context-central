@@ -87,6 +87,15 @@ test('the facts are counted and listed the same before and after they are moved,
   assert.ok(asked('resolve', NAME).stdout.includes('facts of the research, a page by subject'))
 })
 
+test("a subject of more than one word is written with spaces in the new page's heading, as it is on the sheet", () => {
+  const root = filled()
+
+  split(root, 'rate-limits', 'F1')
+
+  assert.equal(read(root, `${DIR}/facts-rate-limits.md`).split('\n')[0], '# How the gateway limits a shop: rate limits')
+  assert.ok(read(root, SHEET).includes('- [facts-rate-limits.md](facts-rate-limits.md): F1, on rate limits\n'))
+})
+
 test('a second split goes straight after the last fact of the page, and the words after the numbers of its line are kept', () => {
   const root = filled({ [SHEET]: sheetOf(listing('F1', 'on how much a shop may ask, and when'), ...F2, ...F4, ...F5), [PAGE]: text(...NEW_PAGE, ...F1) })
 
@@ -356,6 +365,31 @@ test('a code fence left open under a fact asked for, or on the page above where 
   assert.deepEqual(changesNothing(onPage, 'limits', 'F1'), refused(`${PAGE} has a code fence that is not closed above where the facts would go, so nothing was moved`))
   assert.equal(split(fine, 'limits', 'F1').code, 0)
   assert.equal(read(fine, PAGE), text(...NEW_PAGE, ...closed))
+})
+
+test('a line that carries on a fact with no indent is refused with its place, under a fact asked for and under the last fact of the page', () => {
+  const wrapped = ['- **F1** `verified` A client has 100 calls', 'a minute.', '  - Source: https://example.com/limits']
+  const carriesOn = (rel: string, line: number) => refused(`${rel}:${line} carries on from the line above and is not indented under it, so nothing was moved`)
+
+  assert.deepEqual(changesNothing(filled({ [SHEET]: sheetOf(...wrapped, ...F2) }), 'limits', 'F1'), carriesOn(SHEET, 10))
+  assert.deepEqual(changesNothing(filled({ [SHEET]: sheetOf(...F2, 'And a refund.', ...F5) }), 'limits', 'F2'), carriesOn(SHEET, 11))
+  assert.deepEqual(changesNothing(filled({ [SHEET]: sheetOf(listing('F1'), ...F5), [PAGE]: text(...NEW_PAGE, ...wrapped) }), 'limits', 'F5'), carriesOn(PAGE, 6))
+  assert.deepEqual(changesNothing(filled({ [SHEET]: sheetOf(listing('F8', 'on the', 'facts-files.md'), 'files of it', ...F5) }), 'limits', 'F5'), carriesOn(SHEET, 10))
+  assert.equal(split(filled({ [SHEET]: sheetOf(...wrapped, ...F2) }), 'limits', 'F2').code, 0)
+  assert.equal(split(filled({ [SHEET]: text(...HEAD, '## Facts', '', ...F1, '## Sources') }), 'limits', 'F1').code, 0)
+})
+
+test('a sheet or a page that is not UTF-8 is refused, since it could not be written back as it is', () => {
+  const latin = (...lines: string[]) => Buffer.from(text(...lines), 'latin1')
+  const cafe = ['- **F1** `verified` The caf\u00e9 has 100 calls a minute.', '  - Source: https://example.com/limits']
+  const notUtf8 = (rel: string) => refused(`${rel} is not UTF-8 text, so nothing was moved`)
+  const sheet = filled()
+  writeFileSync(join(sheet, SHEET), latin(...HEAD, '## Facts', '', ...cafe, ...F2))
+  const page = filled({ [SHEET]: sheetOf(listing('F1'), ...F2) })
+  writeFileSync(join(page, PAGE), latin(...NEW_PAGE, ...cafe))
+
+  assert.deepEqual(changesNothing(sheet, 'limits', 'F2'), notUtf8(SHEET))
+  assert.deepEqual(changesNothing(page, 'limits', 'F2'), notUtf8(PAGE))
 })
 
 test('a budget for the sheet that is no number stops the split before anything is moved, in the words of research open', () => {

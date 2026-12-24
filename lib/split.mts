@@ -1,7 +1,8 @@
-import { lstatSync, readdirSync } from 'node:fs'
+import { isUtf8 } from 'node:buffer'
+import { lstatSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, posix } from 'node:path'
 import { PluginError, UsageError } from './errors.mts'
-import { locked, readThere, writeTogether } from './lock.mts'
+import { locked, writeTogether } from './lock.mts'
 import { parseLinks } from './nodes.mts'
 import { LOG_FILE, endUnder, pageNamed, readResearch, relOf, requireResearch } from './research.mts'
 import { pageTemplate } from './templates.mts'
@@ -39,6 +40,7 @@ const A_FACT_OR_A_RANGE = /^F(\d{1,15})(?:-F(\d{1,15}))?$/
 const FACTS = /^## Facts\s*$/
 const A_PART = /^#{1,2}\s/
 const A_LIST_LINE = /^[-*+] /
+const CARRIES_ON = /^(?!#{1,6}\s|[-*+]\s)\S/
 const SOME_FACTS = String.raw`F\d+(?: to F\d+)?`
 const LISTED = new RegExp(String.raw`^(- \[[^\]]*\]\([^()\s]*\): )${SOME_FACTS}(?:(?:, | and )${SOME_FACTS})*(, (?!(?:and )?F\d)\S.*)$`)
 const NOT_MOVED = 'so nothing was moved'
@@ -74,8 +76,8 @@ function move(estate: Estate, research: Research, file: string, subject: string,
   const rel = `${dirRel}/${file}`
   const path = join(estate.mapDir, dirRel, file)
   const isThere = pages.some(page => page.rel === rel)
-  const sheet = written(research.sheet.rel, readThere(research.sheet.path))
-  const page = written(rel, isThere ? readThere(path) : pageTemplate(title, subject).replaceAll('\n', sheet.ending))
+  const sheet = written(research.sheet.rel, textOf(research.sheet.rel, research.sheet.path))
+  const page = written(rel, isThere ? textOf(rel, path) : pageTemplate(title, inWords(subject)).replaceAll('\n', sheet.ending))
   const { stands, superseded, unread } = readResearch(research)
   const every: Unread[] = [...stands, ...superseded, ...unread]
   const onSheet = every.filter(fact => fact.rel === sheet.rel)
@@ -89,10 +91,12 @@ function move(estate: Estate, research: Research, file: string, subject: string,
   const moved = going.map(({ line, number }) => ({ number, from: line - 1, to: endUnder(sheet.bare, line - 1) }))
   const open = moved.find(({ from, to }) => endsInAFence(sheet.bare.slice(from, to)))
   if (open) throw new PluginError(`${sheet.rel} has a code fence under F${open.number} that is not closed under it, ${NOT_MOVED}`)
+  for (const { to } of moved) refuseCarriedOn(sheet, to)
   const listing = listingOf(sheet, onSheet, rel, numbered(runsOf([...onPage, ...going].map(fact => fact.number))), subject)
   if (!isThere) refuseTaken(rel, path)
   const at = onPage.length === 0 ? page.lines.length : endUnder(page.bare, Math.max(...onPage.map(fact => fact.line)) - 1)
   if (endsInAFence(page.bare.slice(0, at))) throw new PluginError(`${rel} has a code fence that is not closed above where the facts would go, ${NOT_MOVED}`)
+  refuseCarriedOn(page, at)
 
   const facts = moved.flatMap(({ from, to }) => sheet.lines.slice(from, to))
   const left = withListing(sheet, moved, listing)
@@ -134,7 +138,7 @@ function listingOf(sheet: Written, onSheet: Unread[], rel: string, numbers: stri
   const inAFact = (index: number) => onSheet.some(({ line }) => line - 1 <= index && index < endUnder(bare, line - 1))
   const part = bare.flatMap((line, index) => (index > heading && (below === -1 || index < below) && !inAFence[index] && !inAFact(index) ? [{ line, index }] : []))
   const forPage = part.filter(({ line }) => parseLinks(LISTED.exec(line)?.[1] ?? line).some(link => relOf(sheet.rel, link) === rel))
-  const howItReads = `it has to read - [${file}](${file}): F1 to F5 and F8, on ${subject.replaceAll('-', ' ')}`
+  const howItReads = `it has to read - [${file}](${file}): F1 to F5 and F8, on ${inWords(subject)}`
   if (forPage.length > 1) throw new PluginError(`${sheet.rel} has more than one line for ${file} (${joined(forPage.map(({ index }) => String(index + 1)))}), ${NOT_MOVED}: it has to have one, and ${howItReads}`)
   const [held] = forPage
   if (held) {
@@ -144,7 +148,8 @@ function listingOf(sheet: Written, onSheet: Unread[], rel: string, numbers: stri
   }
   const last = part.findLast(({ line }) => LISTED.test(line))
   const at = last ? endUnder(bare, last.index) : heading + (bare[heading + 1]?.trim() === '' ? 2 : 1)
-  return { at, line: `- [${file}](${file}): ${numbers}, on ${subject.replaceAll('-', ' ')}`, replaces: false }
+  if (last) refuseCarriedOn(sheet, at)
+  return { at, line: `- [${file}](${file}): ${numbers}, on ${inWords(subject)}`, replaces: false }
 }
 
 function withListing({ lines, bare, ending }: Written, cuts: Span[], listing: Listing) {
@@ -181,8 +186,22 @@ function withFacts({ lines, bare, ending }: Written, at: number, facts: string[]
 
 function refuseTaken(rel: string, path: string) {
   const held = lstatSync(path, { throwIfNoEntry: false })
-  if (held?.isFile()) readThere(path)
+  if (held?.isFile()) readFileSync(path)
   if (held || readdirSync(dirname(path)).some(name => name.toLowerCase() === posix.basename(rel))) throw new PluginError(`${rel} is there and is no page of this research, ${NOT_MOVED}`)
+}
+
+function refuseCarriedOn({ rel, bare }: Written, end: number) {
+  if (CARRIES_ON.test(bare[end] ?? '')) throw new PluginError(`${rel}:${end + 1} carries on from the line above and is not indented under it, ${NOT_MOVED}`)
+}
+
+function textOf(rel: string, path: string) {
+  const bytes = readFileSync(path)
+  if (!isUtf8(bytes)) throw new PluginError(`${rel} is not UTF-8 text, ${NOT_MOVED}`)
+  return bytes.toString('utf8')
+}
+
+function inWords(subject: string) {
+  return subject.replaceAll('-', ' ')
 }
 
 function written(rel: string, text: string): Written {
