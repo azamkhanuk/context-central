@@ -367,14 +367,17 @@ test('a code fence left open under a fact asked for, or on the page above where 
   assert.equal(read(fine, PAGE), text(...NEW_PAGE, ...closed))
 })
 
-test('a line that carries on a fact with no indent is refused with its place, under a fact asked for and under the last fact of the page', () => {
+test('a line straight under a fact with no indent is refused with its place and what to do, under a fact asked for and under the last fact of the page', () => {
   const wrapped = ['- **F1** `verified` A client has 100 calls', 'a minute.', '  - Source: https://example.com/limits']
-  const carriesOn = (rel: string, line: number) => refused(`${rel}:${line} carries on from the line above and is not indented under it, so nothing was moved`)
+  const carriesOn = (rel: string, line: number) => refused(`${rel}:${line} stands straight under the line above with no indent, so nothing was moved: indent it where it goes on from that line, or put a blank line between the two`)
 
   assert.deepEqual(changesNothing(filled({ [SHEET]: sheetOf(...wrapped, ...F2) }), 'limits', 'F1'), carriesOn(SHEET, 10))
   assert.deepEqual(changesNothing(filled({ [SHEET]: sheetOf(...F2, 'And a refund.', ...F5) }), 'limits', 'F2'), carriesOn(SHEET, 11))
   assert.deepEqual(changesNothing(filled({ [SHEET]: sheetOf(listing('F1'), ...F5), [PAGE]: text(...NEW_PAGE, ...wrapped) }), 'limits', 'F5'), carriesOn(PAGE, 6))
   assert.deepEqual(changesNothing(filled({ [SHEET]: sheetOf(listing('F8', 'on the', 'facts-files.md'), 'files of it', ...F5) }), 'limits', 'F5'), carriesOn(SHEET, 10))
+  assert.deepEqual(changesNothing(filled({ [SHEET]: sheetOf(wrapped[0], '\u00a0\u00a0a minute.', wrapped[2]) }), 'limits', 'F1'), carriesOn(SHEET, 10))
+  assert.deepEqual(changesNothing(filled({ [SHEET]: sheetOf(...F2, '---', '', ...F5) }), 'limits', 'F2'), carriesOn(SHEET, 11))
+  assert.equal(split(filled({ [SHEET]: sheetOf(...F2, '  ', 'And a refund.', ...F5) }), 'limits', 'F2').code, 0)
   assert.equal(split(filled({ [SHEET]: sheetOf(...wrapped, ...F2) }), 'limits', 'F2').code, 0)
   assert.equal(split(filled({ [SHEET]: text(...HEAD, '## Facts', '', ...F1, '## Sources') }), 'limits', 'F1').code, 0)
 })

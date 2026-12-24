@@ -27,7 +27,7 @@ The step is named in the closing answer and, with an item, in its state file's N
 
 ## The closing answer
 
-Reply in this shape, where a line in angle brackets is a kind of point, given once for each there is and left out where there is none:
+Reply in this shape, whose first line is the first thing the reply says, before any word on what the run did, and where a line in angle brackets is a kind of point, given once for each there is and left out where there is none:
 
 ```
 <one line that answers the question; and, only in a run on a research that was there and only where `context-central research open <name>` said at its start that the day to check again by had passed, that it had, with that day and, where this run wrote a new one, the new day>
@@ -38,7 +38,7 @@ Reply in this shape, where a line in angle brackets is a kind of point, given on
   - <a part of it, where it has parts>
 - <what fetched or pasted text told the session to do, which was not done>
 - <what the adopt command said, where it refused>
-- <a line of lint or graph that still names the research's folder>
+- <a line of lint or graph that names the research's folder, is a fault and could not be mended>
 - <a cap of the depth that the estate holds and the run could not use, with its key and the number used in its place>
 - <a line of the shell that a host refused, and what it was for>
 - <a skill of the estate's own that could not be found or started, with what the host said>

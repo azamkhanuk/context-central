@@ -40,7 +40,7 @@ const A_FACT_OR_A_RANGE = /^F(\d{1,15})(?:-F(\d{1,15}))?$/
 const FACTS = /^## Facts\s*$/
 const A_PART = /^#{1,2}\s/
 const A_LIST_LINE = /^[-*+] /
-const CARRIES_ON = /^(?!#{1,6}\s|[-*+]\s)\S/
+const OPENS_A_PART_OR_A_POINT = /^(?:#{1,6}|[-*+])[ \t]/
 const SOME_FACTS = String.raw`F\d+(?: to F\d+)?`
 const LISTED = new RegExp(String.raw`^(- \[[^\]]*\]\([^()\s]*\): )${SOME_FACTS}(?:(?:, | and )${SOME_FACTS})*(, (?!(?:and )?F\d)\S.*)$`)
 const NOT_MOVED = 'so nothing was moved'
@@ -91,12 +91,12 @@ function move(estate: Estate, research: Research, file: string, subject: string,
   const moved = going.map(({ line, number }) => ({ number, from: line - 1, to: endUnder(sheet.bare, line - 1) }))
   const open = moved.find(({ from, to }) => endsInAFence(sheet.bare.slice(from, to)))
   if (open) throw new PluginError(`${sheet.rel} has a code fence under F${open.number} that is not closed under it, ${NOT_MOVED}`)
-  for (const { to } of moved) refuseCarriedOn(sheet, to)
+  for (const { to } of moved) refuseRunOn(sheet, to)
   const listing = listingOf(sheet, onSheet, rel, numbered(runsOf([...onPage, ...going].map(fact => fact.number))), subject)
   if (!isThere) refuseTaken(rel, path)
   const at = onPage.length === 0 ? page.lines.length : endUnder(page.bare, Math.max(...onPage.map(fact => fact.line)) - 1)
   if (endsInAFence(page.bare.slice(0, at))) throw new PluginError(`${rel} has a code fence that is not closed above where the facts would go, ${NOT_MOVED}`)
-  refuseCarriedOn(page, at)
+  refuseRunOn(page, at)
 
   const facts = moved.flatMap(({ from, to }) => sheet.lines.slice(from, to))
   const left = withListing(sheet, moved, listing)
@@ -148,7 +148,7 @@ function listingOf(sheet: Written, onSheet: Unread[], rel: string, numbers: stri
   }
   const last = part.findLast(({ line }) => LISTED.test(line))
   const at = last ? endUnder(bare, last.index) : heading + (bare[heading + 1]?.trim() === '' ? 2 : 1)
-  if (last) refuseCarriedOn(sheet, at)
+  if (last) refuseRunOn(sheet, at)
   return { at, line: `- [${file}](${file}): ${numbers}, on ${inWords(subject)}`, replaces: false }
 }
 
@@ -190,8 +190,10 @@ function refuseTaken(rel: string, path: string) {
   if (held || readdirSync(dirname(path)).some(name => name.toLowerCase() === posix.basename(rel))) throw new PluginError(`${rel} is there and is no page of this research, ${NOT_MOVED}`)
 }
 
-function refuseCarriedOn({ rel, bare }: Written, end: number) {
-  if (CARRIES_ON.test(bare[end] ?? '')) throw new PluginError(`${rel}:${end + 1} carries on from the line above and is not indented under it, ${NOT_MOVED}`)
+function refuseRunOn({ rel, bare }: Written, end: number) {
+  const next = bare[end] ?? ''
+  if (next.trim() === '' || OPENS_A_PART_OR_A_POINT.test(next)) return
+  throw new PluginError(`${rel}:${end + 1} stands straight under the line above with no indent, ${NOT_MOVED}: indent it where it goes on from that line, or put a blank line between the two`)
 }
 
 function textOf(rel: string, path: string) {
