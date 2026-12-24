@@ -109,6 +109,7 @@ Optional. It settles how the spec will be built, in the repos it touches and in 
 | If time is short | the cut order, and what is never cut |
 | Anchors | `path:line` for each place the build starts from or must not break |
 
+- **It reads the item's own code.** Where the state file names the branch the work is on, and the checkout design was started in does not hold it, design stops before it writes anything: it says which branch, which folder has it checked out, and that the design is started there. It switches no branch. Where git knows no such branch, here or as the remote's copy, as once it was merged and removed, it goes on and says so under Not known.
 - **It reads the standards** of each repo the code map names, the Design part first, and the map's note of that repo for its traps. It runs `lint`, and a warning it prints for the standards note of one of those repos goes in the closing answer as it is. With no code map it asks which repos the work touches. Where a repo has none recorded, or the map does not register it, the design rests on the instruction files and on what the code already does, and says so.
 - **The reader agent reads the code the design will meet**: the modules the change touches, their interfaces, how a neighbouring feature of the same shape was built, and where its tests sit.
 - **It adds no requirement.** Something the spec does not ask for comes back to you as a question. Every requirement of the spec lands in at least one slice.
