@@ -72,7 +72,7 @@ _Avoid_:
 **Superseded**: The state of a fact that no longer stands. A newer fact takes its place on the fact sheet and names its number, the day and the reason. The superseded fact leaves the sheet and is kept in the research's log, word for word under its number.
 _Avoid_: outdated, replaced
 
-**Research brief**: The file of a research that is written before any gathering and agreed once: the questions, as questions about what is, the sources to cover, the depth, what is out of scope and the start line. A later round adds its questions to it. The brief prep writes for a ticket is another thing.
+**Research brief**: The file of a research that is written before any gathering but the item's own ticket, and agreed once: the questions, as questions about what is, the sources to cover, the depth, what is out of scope and the start line. A later round adds its questions to it. The brief prep writes for a ticket is another thing.
 _Avoid_: plan
 
 **Start line**: What a research run says before it gathers, to the person and into the research brief: the connections it goes with and how each is reached and searched, the session's tools that the map does not record, and each kind the question needs that nothing reaches.

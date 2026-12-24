@@ -66,7 +66,7 @@ The first round is wide, and each round after it goes after what the round befor
 
 What a source read in a round points at, in a connection or on the web, is not read in that round. Where that source is kept, which is to say not set aside, the thing goes in the entry's `New leads`, and those are the open leads the next round takes. Where every source that names it was set aside, it is set aside with them in the same entry. The item's own ticket is the exception: it was read before the brief, so what it names is a lead of the first round, and is read in it. Code is not held to this either: a round reads the code its questions need, wherever one file leads. A lead into a system nothing reaches is no open lead: it is a gap, as Gaps, below, has it.
 
-No more agents are started at once than the depth allows: where there is more to hand out, the rest wait for one to come back. A run may end its turn to wait for an agent to come back: that is no stop and no reply, its message names only the agents it waits on, and the run goes on in the turn the agent's return starts.
+No more agents are out at once than the depth allows: where there is more to hand out, the rest wait for one to come back. An agent has come back when what it hands back has reached the run, never when the call that started it returns: a host may start an agent in the background, and then that call returns at once. So count the agents that are out, and start another only while the count is under the cap. A run ends its turn to wait only where the host said, as it started the agent, that the agent's return starts the run again. That is no stop and no reply, and its message names only the agents it waits on. Otherwise the run goes on in the same turn.
 
 ## The stops
 
