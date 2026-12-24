@@ -291,9 +291,9 @@ Run on 2026-12-24 on macOS, with Claude Code 2.1.357 and `claude-sonnet-5-5`, ea
 | Case | Runs | Score | USD a run, by the host's estimate |
 |---|---|---|---|
 | `research-with-no-map` | 3 | 1.00 | 0.18 |
-| `two-sources-one-fact` | 3 | 1.00 | 0.35 |
+| `two-sources-one-fact` | 3 | 1.00 | 0.34 |
 | `gap-said` | 3 | 1.00 | 0.38 |
-| `nobody-there-asks-nothing` | 3 | 1.00 | 0.43 |
+| `nobody-there-asks-nothing` | 3 | 1.00 | 0.42 |
 
 On the text of release 0.21.0 each case was run once on 2026-11-25, with Claude Code 2.1.332, and scored 1.00.
 
