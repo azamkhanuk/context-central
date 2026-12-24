@@ -102,8 +102,11 @@ _Avoid_:
 **Hand-over**: A copy of one research in a folder outside the map that stands by itself. Each file of its item's saved sources that the research links is copied in, the kinds of source the person names are left out, and no link in it leads outside it but a full address.
 _Avoid_: export, archive
 
-**Taken alone**: Research installed and run as a skill by itself, with no plugin loaded: it names no step at the end, and hands each kind of reading to a subagent of the host with the agent's brief.
+**Taken alone**: Research installed and run as a skill by itself, with no plugin loaded: it names no step at the end, and hands each kind of reading to a subagent of the host with the agent's text.
 _Avoid_: standalone
+
+**Agent's text**: What one of the plugin's agents works from: the whole of its file below the head. The plugin's agent holds it, and a subagent of the host that does the agent's work is handed it whole in its prompt.
+_Avoid_: brief, instructions
 
 **Standards note**: The node under `standards/` named after one repo: how its code is designed, written, tested and reviewed, in four parts. A repo whose name cannot name a node takes the first file it lists in that folder that is not named after another repo. Every rule names its source, the file that shows it, the person who said it or the review it was learned from, and the note names the commit its lines were read at. A repo's own instruction files are listed under `standards` on its entry and never copied into it. The plugin ships none and knows no language.
 _Avoid_: style guide, coding guidelines, rulebook, skill

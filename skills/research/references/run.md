@@ -85,7 +85,7 @@ A lead still open when a run stops is not lost. It stays in the last round's `Ne
 A gap is something the questions needed and the run could not reach. It is written when it is met, in the `Gaps` line of the round and under `## Not reached` on the fact sheet, as what was wanted, what pointed at it and how to connect it, in plain words. One met at the brief is written in the first round. The sheet holds one line for one thing: where a later source points at the same thing, its line is not written twice. What is out of reach and beside the point is set aside, under the name the source gives it. Each of these is a gap:
 
 - A lead into a system that nothing reaches.
-- A connection that failed or was cut short, or whose sweep ran and gave nothing.
+- A connection that failed or was cut short, whose sweep ran and gave nothing, or whose searches had more left than the sweep read.
 - A lead that an agent handed back unread: a reference the fetcher stopped for and ran nothing, or a thing an agent could not read and no other agent nor the session could either, where `references/agents.md` passes it on. What pointed at it is the source or the sweep that gave the lead, and how to connect it is what the agent said stood in the way.
 - A connection that nothing on this machine reaches, where the questions need something from it: the question, by its number, is what pointed at it.
 - A kind of source in the brief, or a term of the estate's glossary, with nothing behind it that reaches it: no connection and no tool of the session. `context-central where` prints the place of the glossary, which is a file of the map.
