@@ -2,7 +2,7 @@
 
 `/context-central:research <question> [item]` answers a question from primary sources and keeps what it found as a research: a folder of its own in the map, of numbered facts with every source saved beside them, which later runs add to, check and hand over. It writes no code, and with the plugin it ends by naming the step that comes next. It can be left to run with nobody there, and it can be taken alone, with no plugin.
 
-[A piece of work, step by step](step-by-step.md#1-research) has where research sits among the steps. This page has the folder, a run, the runs on a research that is there, leaving it to run, the settings an estate extends it by, research taken alone, where a host cannot hold it, and what the runs of 0.21.0 showed.
+[A piece of work, step by step](step-by-step.md#1-research) has where research sits among the steps. This page has the folder, a run, the runs on a research that is there, leaving it to run, the settings an estate extends it by, research taken alone, where a host cannot hold it, and what the runs of 0.28.0 showed.
 
 ## The folder
 
@@ -122,7 +122,7 @@ npm install -g <a clone of context-central>
 
 The command can also come from the package each release carries from 0.21.0, a file npm installs, made at release with the types taken out: `npm install -g ./context-central-0.21.0.tgz`. It is attached to the release on GitHub and published to no registry. Either way it needs Node 24.3 or later, as the skill's `compatibility` line says.
 
-Taken alone, the skill asks that it work as it does with the plugin, save for two things. It names no step at the end, and gives the next things to do in plain words, such as handing the folder to whoever plans the work. And it holds none of the plugin's agents: each kind of reading is to go to a subagent of the host, whose prompt holds the agent's text from the skill's `references/` folder, whole. In the three runs of release 0.21.0 taken alone on Claude Code, each named no step, but one swept its connection and no prompt held an agent's text whole; [the changelog](../CHANGELOG.md) has each run.
+Taken alone, the skill asks that it work as it does with the plugin, save for two things. It names no step at the end, and gives the next things to do in plain words, such as handing the folder to whoever plans the work. And it holds none of the plugin's agents: each kind of reading is to go to a subagent of the host, whose prompt holds the agent's text from the skill's `references/` folder, whole. In the three runs of release 0.28.0 taken alone on Claude Code, each did so: it swept its connection, gave each subagent the agent's text whole and named no step. At 0.21.0 one run of three swept and no prompt held a text whole; [the changelog](../CHANGELOG.md) has each run.
 
 Other hosts read the open skill format, and research has not been run on one. On the Copilot command line the whole plugin loads from 0.22.0, and research is to take the plugin as loaded where the session can start `context-central:reader`, since Copilot fills in no folder. Research itself has not been started there: [On the Copilot command line](install.md#on-the-copilot-command-line) has what was shown. Its folder holds `agents/openai.yaml`, the file one such host reads to keep a skill to the person who types it.
 
@@ -134,11 +134,11 @@ Other hosts read the open skill format, and research has not been run on one. On
 
 The skill asks research to write nothing outside the map but a hand-over's folder, to post nothing, and to record no tool of the session in the settings. As the bullets above say, only the agents' own text keeps them from posting.
 
-## What the runs of 0.21.0 showed
+## What the runs of 0.28.0 showed
 
-The runs were made on Claude Code 2.1.332, left to run with nobody there, on throwaway estates whose connections were stand-ins: small servers made for the runs, which answer as a real one would and write down what they are asked.
+The runs were made on Claude Sonnet 5.6 with Claude Code 2.1.357, left to run with nobody there, on throwaway estates whose connections were stand-ins: small servers made for the runs, which answer as a real one would and write down what they are asked.
 
-- **With the plugin.** A new question went on past the estate's own skill, searched the chat by its own skill, gave each sweeper one connection, read the document a thread named in a later round and asked nothing, in 3 of 3; but no run did all the text asks, and two of the three stopped after their second round with a lead open, each writing that its spending allowance had run short, a stop the text does not name. Checks of whether a research still holds or a diff agrees, and rounds of more questions, each put the passed day to check again by in the first line of the reply, 3 of 3, and a round wrote a gap for what it could not reach in 1 of 3.
-- **Taken alone.** With no plugin loaded, the three runs swept their one connection in 1 of 3, and the one that swept took a subagent that can write where Explore was on offer; the two that swept nothing read the item's ticket in the session, without its comments; and no prompt held an agent's text whole. So taken alone, research does less than the skill asks on this host.
+- **With the plugin.** A new question read the document a chat thread named in the round after and what that document named in the next, set nothing aside unread that a source it kept names, kept to the cap on agents and asked nothing, in 3 of 3. A ticket new to the map was read before the research was named, each search of its tracker was read to its end or for three pages with a gap for the rest, and its attachment was named and not downloaded, in 6 of 6. A sheet past its size had its facts moved by `research split` in 3 of 3. Checks of whether a research still holds or a diff agrees, and rounds of more questions, each put the passed day to check again by in the first line of the reply, 9 of 9. Three checks of one diff agreed on the facts it goes against and those it puts out of date, and one of them counted a fourth thing the diff rests on where the others counted three.
+- **Taken alone.** With no plugin loaded, the three runs swept their one connection through a subagent denied the tools that write a file, read the item's ticket with its comments and handed each subagent the agent's text whole, in 3 of 3. At 0.21.0 one run of three swept, and no prompt held a text whole. What made the difference is not known: the model and the host are newer, and nothing in this release was made for it.
 
-[The changelog](../CHANGELOG.md) of 0.21.0 has each run, the misses beside the passes.
+[The changelog](../CHANGELOG.md) of 0.28.0 has each run, the misses beside the passes.
