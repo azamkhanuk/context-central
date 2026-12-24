@@ -111,13 +111,15 @@ It is written before anything is gathered, and `references/run.md` has how.
 ````
 
 - `Answered` and `Open` name the questions by number, with the facts that answer each. Several are joined by commas, as `Q1 by F7 and F8, Q2 by F9`, and a line with nothing to name says `none`.
-- `New leads`, `Set aside` and `Gaps` hold one thing each in the forms above, the parts parted by ` | `. For more than one, the line is written again for each, and a line with none says `none`. A lead is something that may bear on a question and was not read: its title, its address, the date the source gives it, and why it may bear. One judged beside the point is set aside with its reason, never dropped. A gap is what was wanted and could not be reached.
+- `New leads`, `Set aside` and `Gaps` hold one thing each in the forms above, the parts parted by ` | `. For more than one, the line is written again for each, and a line with none says `none`. A lead is something that may bear on a question and was not read: its title, its address, the date the source gives it, and why it may bear. What is beside the point is set aside with its reason, never dropped, and unread only where it is one of the two kinds of lead that `references/run.md` lets a run set aside so. A gap is what was wanted and could not be reached.
 - `Stopped` is written at no indent, in the last round of a run only: the test that stopped the run, as `references/run.md` words it. A check of a research that is there writes an entry of its own form, which `references/checks.md` gives.
 - `### Superseded` is there only in a round that superseded a fact. The fact is moved under it from the sheet, word for word, with the lines under it.
 
 ## The set-aside list
 
 `set-aside.md` holds what was judged beside the point, since a run sorts and never drops: a line each under `## Set aside`, as `- <title> | <its address or its saved file> | <why>`, and in the `Set aside` line of the round. The person moves a line under `## Bring in` to have it read, or back, and a later round keeps to where each line is: no round uses what is still under `## Set aside`, and a line under `## Bring in` that nothing reaches is a gap.
+
+The reason of a thing set aside only because its source was, reads `named only by <that source's title>, which is set aside`. Where a source that is kept later names that thing too, the reason is gone: the run moves the line under `## Bring in` itself, and writes the thing in that round's `New leads`, so that the next round reads it. A line the person moved, or one with any other reason, stays where it is.
 
 ## The reading
 
