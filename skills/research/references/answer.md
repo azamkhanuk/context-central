@@ -27,7 +27,7 @@ The step is named in the closing answer and, with an item, in its state file's N
 
 ## The closing answer
 
-Reply in this shape, whose first line is the first thing the reply says, before any word on what the run did, and where a line in angle brackets is a kind of point, given once for each there is and left out where there is none:
+Reply in this shape, where a line in angle brackets is a kind of point, given once for each there is and left out where there is none:
 
 ```
 <one line that answers the question; and, only in a run on a research that was there and only where `context-central research open <name>` said at its start that the day to check again by had passed, that it had, with that day and, where this run wrote a new one, the new day>

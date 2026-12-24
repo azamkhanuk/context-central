@@ -86,4 +86,4 @@ Then run `context-central take`, and after it `context-central lint` and `contex
 
 ## 5. Answer
 
-Reply in the shape `references/answer.md` gives, with nothing before its first line or after its last. A reply to that answer is handled as the same file says: a yes to its recommendations is the person's ruling for the next step, and research still builds nothing.
+Reply in the shape `references/answer.md` gives, with nothing before its first line or after its last, not even a word that the files are written, that `lint` passed or that the answer follows. A reply to that answer is handled as the same file says: a yes to its recommendations is the person's ruling for the next step, and research still builds nothing.
