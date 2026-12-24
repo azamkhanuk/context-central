@@ -88,7 +88,7 @@ Where the `sheet:` line of `research open` says the sheet is past its size, a ro
 - `## Out of scope`: what the person said to leave out, a line each, or `none`.
 - `## Start line`: what the run goes with: each connection and how it is reached and searched, each tool of the session that the map does not record, each kind the questions need that nothing reaches, and whether git keeps the folder.
 
-It is written before anything is gathered, and `references/run.md` has how.
+It is written before anything is gathered but the item's own ticket, and `references/run.md` has how.
 
 ## The log
 

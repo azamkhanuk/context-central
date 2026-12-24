@@ -14,7 +14,7 @@ Nobody is there where what the person typed says so, such as "nobody is here", "
 
 ## The brief
 
-Write the brief before anything is gathered, in `brief.md`, at the path `context-central draft` prints for it:
+Write the brief before anything is gathered but the item's own ticket, which step 1 of this skill reads first, in `brief.md`, at the path `context-central draft` prints for it:
 
 - **Questions.** Turn what the person typed into questions about what is so, numbered `Q1` on. A wish, such as something to build or to change, is no question: ask what it rests on, such as how the thing works today and what is decided already. A question may name what the wish is about, such as a plan or a file, where it asks what is so of it. What a build would have to fit is asked the same way, as what is so today of the thing it would touch. The wish itself, what is wanted and that it is wanted, is written under none of the brief's headings.
 - **Sources to cover.** Where the run will look, a line each: every connection by its name, each tool of the session that the map does not record and that reaches a kind of source the questions could need, each repo the run will read, each page or kind of page. This is the person's say over where a run looks: they strike a line or add one.
@@ -64,7 +64,7 @@ The first round is wide, and each round after it goes after what the round befor
 4. **Read** the code, the saved sources and the pages the questions need, a page from its saved file where a fact is to rest on it.
 5. **Write the round** into the folder: the new facts on the fact sheet, with each source in its list, and the round's own entry at the end of the log, then `context-central take`. The first round also writes the sheet's questions, as the brief has them, and the last its day to check again by. Until the round is written and taken, nothing of the next round is started: no agent, no fetch and no read of a lead this round left open. A run that is cut off then leaves every round it finished, which is what the entry is for.
 
-What a source read in a round points at, in a connection or on the web, is not read in that round. Where that source is kept, which is to say not set aside, the thing goes in the entry's `New leads`, and those are the open leads the next round takes. Where every source that names it was set aside, it is set aside with them in the same entry. Code is not held to this: a round reads the code its questions need, wherever one file leads. A lead into a system nothing reaches is no open lead: it is a gap, as Gaps, below, has it.
+What a source read in a round points at, in a connection or on the web, is not read in that round. Where that source is kept, which is to say not set aside, the thing goes in the entry's `New leads`, and those are the open leads the next round takes. Where every source that names it was set aside, it is set aside with them in the same entry. The item's own ticket is the exception: it was read before the brief, so what it names is a lead of the first round, and is read in it. Code is not held to this either: a round reads the code its questions need, wherever one file leads. A lead into a system nothing reaches is no open lead: it is a gap, as Gaps, below, has it.
 
 No more agents are started at once than the depth allows: where there is more to hand out, the rest wait for one to come back. A run may end its turn to wait for an agent to come back: that is no stop and no reply, its message names only the agents it waits on, and the run goes on in the turn the agent's return starts.
 
