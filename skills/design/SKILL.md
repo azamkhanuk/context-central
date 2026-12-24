@@ -8,7 +8,7 @@ allowed-tools: Bash(context-central *)
 
 The work item: $ARGUMENTS
 
-Where that line still shows a placeholder, the work item is what the person typed after this skill's name, or their last message.
+Where that line still shows a placeholder, the work item is what the person typed after this skill's name, or their last message. What was typed after the item is what the person says of this design.
 
 Write the design of a work item that has a spec, before its code is written, or revise the design when a build has shown it wrong. The spec says what is built and why. The design says how, in the repos it touches, and in what order. A small item needs none: `/context-central:implement <item>` builds from the spec alone.
 
@@ -20,6 +20,12 @@ Run `context-central draft <path>...` before a file of the map is read, edited, 
 
 Run `context-central resolve <item> --absolute`. Where it answers `no context map found`, no map covers this folder yet: run `context-central init --plain --dry-run`, show the person the lines it prints and ask once whether to make that plain map. Only a yes makes it: on a yes, run `context-central init --plain` and start this step again. On a no, stop and say that `/context-central:onboard` sets a map up. If either command refuses, stop and say what it said. Otherwise the item exists only when the first line reads `Context for work item <item>:`; any other answer is a near match, so stop and say the item was not found. In a map this step has just made, that is every item: say that `/context-central:prep <item>` makes the item and writes its spec. Read the state file, the `SPEC.md` beside it and the code map note, when the state file names one. With no spec, stop and suggest `/context-central:prep <item>`. When `DESIGN.md` is already there, this is a revision: read it, keep what still holds, change it where it stands, and mark a slice that is already built as built. Where Done in the state file holds lines of the form `Built at <short commit>: <slice>`, a build with no design made them: mark those slices as built in the design, with those commits.
 
+Then see that this checkout holds the item's code, before anything is written. Where "Where it stands" in the state file names a branch the work is on, run `git merge-base --is-ancestor <that branch> HEAD` for each repo it names one for, in the folder the `root` of `context-central standards <repo> --json` gives, or for a repo the map does not register the checkout that holds its code. Go by how it exits:
+
+- **0**: the checkout holds the branch. Go on.
+- **1**: it does not, so the code here is not the code the design would meet. `git worktree list`, run in that folder, shows whether the branch is checked out in another. Where the person said to design it in this checkout all the same, as after a merge that left the branch behind, go on. Otherwise, for a repo the session is not in whose branch another folder has, that folder is the repo's folder for this whole design, whatever a later step says of it: go on. In every other case stop. Say which branch the item's work is on, and that the design is started with `/context-central:design <item>` in the folder that has it checked out, or, where none has, in a checkout the person has switched to it. Write nothing, and switch no branch.
+- **Anything else**: git knows no branch of that name here. Run `git for-each-ref --format='%(refname:short)' 'refs/remotes/*/<that branch>'`, and hold a name it prints to the same test. Where it prints none, go on, and say under Not known that the branch was not found.
+
 Run `context-central work adopt <item>` before anything is written to the item. It gives an item kept as a note of its own a state file beside that note and leaves the note as it is; for an item that has a state file it changes nothing and says so. Never pass `--all`, and never write to the older note. If the command refuses, write nothing to the item: stop and say what it said. When it adopted the item, say so in step 5.
 
 ## 2. Load the standards
@@ -28,7 +34,7 @@ Run `context-central config --get repos`, then `context-central standards <repo>
 
 ## 3. Read the code the design will meet
 
-Delegate bulk reading to the `context-central:reader` agent. Give it each repo's folder, which is the `root` that `context-central standards <repo> --json` gives: the work tree, where the session is in a git work tree of that repo. For a repo the map does not register it is the folder settled in step 2. Give it the anchors of the code map, which are counted from the repo's root, and the question each one answers. With no code map, its first question is where the modules the spec names live. Read for what is already there to build on: the modules the change meets, their interfaces, how a neighbouring feature of the same shape was built, where its tests sit, and, for each interface whose failures rest on a dependency, that dependency's source at the version the repo pins, or a run of it.
+Delegate bulk reading to the `context-central:reader` agent. Give it each repo's folder, which is the `root` that `context-central standards <repo> --json` gives: the work tree, where the session is in a git work tree of that repo. For a repo whose branch step 1 found in another folder it is that one, and for a repo the map does not register the folder settled in step 2. Give it the anchors of the code map, which are counted from the repo's root, and the question each one answers. With no code map, its first question is where the modules the spec names live. Read for what is already there to build on: the modules the change meets, their interfaces, how a neighbouring feature of the same shape was built, where its tests sit, and, for each interface whose failures rest on a dependency, that dependency's source at the version the repo pins, or a run of it.
 
 Then, for each repo whose `context-central standards <repo>` printed `- design: <skill>` under `Step skills for repo <repo>:` in step 2, invoke that skill with `design` and the item as its arguments, and write what it returns into the parts of step 4. Where that skill cannot be found or cannot be invoked, say so under Needs a fix and go on without it.
 
@@ -75,6 +81,7 @@ Link the design from "Where the detail lives" in the state file, as `[DESIGN.md]
 
 **Not known**
 - <a check beyond this machine>
+- <a branch the state file names that git does not know, with its repo>
 
 Design: <its path>. Next: <what holds the build back, where something does: first a point where the design could not follow the spec, then a question the spec does not answer; else in a fresh session `/context-central:implement <item>`; or a fresh session alone where every slice is built>.
 ```

@@ -76,7 +76,7 @@ One research is one folder of the map, made by `context-central research new`, a
 
 **The list of sources** gives each source once, then a colon and its kind. For what came through a connection the kind is the word that connection `holds`, as `context-central connections --json` gives it. Otherwise it is `web` for a page that `fetch page` saved, and for one named by its address, as `- https://example.com/terms: web`, `paste` for pasted text, `note` for a copy of a note of the map, and `code` for a repo, written as its name and the commit read. `context-central graph` reports a saved source that no file names, so a page whose saved text does not hold the fact has two lines here, its saved file and its address.
 
-Where the `sheet:` line of `research open` says the sheet is past its size, move facts, whole and word for word, to pages beside it named `facts-<subject>.md`, a subject in small letters, digits and dashes, and list each page under `## Facts` with the numbers it holds.
+Where the `sheet:` line of `research open` says the sheet is past its size, a round that writes the sheet first moves facts to pages by subject, as the round is opened and before any file of the research is drafted. `context-central research split <name> <subject> F1-F9 F14` moves the facts it names, a number or a range each, whole and word for word to the page `facts-<subject>.md` beside the sheet, a subject in small letters, digits and dashes, and lists that page under `## Facts` with the numbers it holds. It ends on the `sheet:` line as it then is: run it again, for the same subject or another, until that line no longer says the sheet is past its size or the sheet holds no fact. A refusal has moved nothing, and says what is in the way. No fact is moved to a page with any other tool. A new page's line ends in its subject: where other words say better what the page holds, write them there by hand, after the numbers and their comma. The numbers are the command's to write, save that a fact which leaves the page for the log, as below, is taken out of them by hand in the same form: `F7 to F12` without F9 is `F7, F8 and F10 to F12`. A page left with no fact loses its line on the sheet and stays in the folder: `graph` names it as an `ORPHAN` from then on, which is no fault, and a later `split` to its subject fills it again.
 
 ## The brief
 
@@ -88,7 +88,7 @@ Where the `sheet:` line of `research open` says the sheet is past its size, move
 - `## Out of scope`: what the person said to leave out, a line each, or `none`.
 - `## Start line`: what the run goes with: each connection and how it is reached and searched, each tool of the session that the map does not record, each kind the questions need that nothing reaches, and whether git keeps the folder.
 
-It is written before anything is gathered, and `references/run.md` has how.
+It is written before anything is gathered but the item's own ticket, and `references/run.md` has how.
 
 ## The log
 
@@ -102,7 +102,7 @@ It is written before anything is gathered, and `references/run.md` has how.
 - New leads: Retry policy review | https://example.com/wiki/retry-policy | 2026-11-02 | it may give the reason for three tries
 - Set aside: Release notes 4.1 | they name the gateway only in passing
 - Gaps: The notes of the last outage | the second comment on the ticket | connect the place the notes are kept, or paste them
-- Stopped: a round added no fact and no lead
+- Stopped: the cap of the depth was reached: 3 rounds
 
 ### Superseded
 
@@ -111,13 +111,17 @@ It is written before anything is gathered, and `references/run.md` has how.
 ````
 
 - `Answered` and `Open` name the questions by number, with the facts that answer each. Several are joined by commas, as `Q1 by F7 and F8, Q2 by F9`, and a line with nothing to name says `none`.
-- `New leads`, `Set aside` and `Gaps` hold one thing each in the forms above, the parts parted by ` | `. For more than one, the line is written again for each, and a line with none says `none`. A lead is something that may bear on a question and was not read: its title, its address, the date the source gives it, and why it may bear. One judged beside the point is set aside with its reason, never dropped. A gap is what was wanted and could not be reached.
+- `New leads`, `Set aside` and `Gaps` hold one thing each in the forms above, the parts parted by ` | `. For more than one, the line is written again for each, and a line with none says `none`. A lead is something that may bear on a question and was not read: its title, its address, the date the source gives it, and why it may bear. What is beside the point is set aside with its reason, never dropped, and unread only where it is one of the two kinds of lead that `references/run.md` lets a run set aside so. A gap is what was wanted and could not be reached.
 - `Stopped` is written at no indent, in the last round of a run only: the test that stopped the run, as `references/run.md` words it. A check of a research that is there writes an entry of its own form, which `references/checks.md` gives.
-- `### Superseded` is there only in a round that superseded a fact. The fact is moved under it from the sheet, word for word, with the lines under it.
+- `### Superseded` is there only in a round that superseded a fact. The fact is moved under it from the sheet, or from the page that held it, word for word, with the lines under it.
 
 ## The set-aside list
 
 `set-aside.md` holds what was judged beside the point, since a run sorts and never drops: a line each under `## Set aside`, as `- <title> | <its address or its saved file> | <why>`, and in the `Set aside` line of the round. The person moves a line under `## Bring in` to have it read, or back, and a later round keeps to where each line is: no round uses what is still under `## Set aside`, and a line under `## Bring in` that nothing reaches is a gap.
+
+The reason of a thing set aside unread opens with `unread: `, as `unread: its title is about the look of the email`, and that of one which went with its source reads `unread: named only by <that source's title>, which is set aside`. Where a source that is kept names, in a later round, a thing whose reason opens so, the reason is gone: the run moves the line under `## Bring in` itself, changes its reason to `named by <that source's title>`, and writes the thing in that round's `New leads`, so that the next round reads it, or in its `Gaps` where nothing reaches it.
+
+The round that reads the thing of a line under `## Bring in` changes the line, so that no later round takes it for one still to read. A line the run moved there goes back under `## Set aside` where the reading finds the thing beside the point, with what it found as the reason. Otherwise it stays and `read: ` goes before its reason, which then opens `read: named by `, as `read: named by The refund rules`. A line the person moved there stays whatever the reading finds, with the reason `brought in by the person`. A line whose thing could not be reached keeps its reason, whoever moved it, so that a later round may try it again. Every other line stays where it is, and so does one that was brought in and the person moved back.
 
 ## The reading
 

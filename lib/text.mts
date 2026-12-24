@@ -26,6 +26,10 @@ export function formatBytes(bytes: number) {
   return `${(kb / 1024).toFixed(1)} MB`
 }
 
+export function joined(names: string[]) {
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+}
+
 export function plural(count: number, noun: string, many = `${noun}s`) {
   return `${count} ${count === 1 ? noun : many}`
 }
@@ -60,7 +64,7 @@ function newBlock(text: string, line: string) {
   return `${mark}---${eol}${line}${eol}---${eol}${text.slice(mark.length)}`
 }
 
-function endingOf(text: string) {
+export function endingOf(text: string) {
   return text.includes('\r\n') ? '\r\n' : '\n'
 }
 

@@ -417,6 +417,26 @@ test("connections --item says when no connection claims the item's ticket", () =
   assert.equal(run(['connections', '--item', 'odd'], { cwd: twoTrackers() }).stderr, 'context-central connections: more than one connection holds tickets and none claims "OTHER-1": tracker, desk\n')
 })
 
+const twoRepos = (ticket: string) => tree(makeTree({
+  'estate.json': { contextCentral: 1, name: 'acme', repos: [{ name: 'web' }, { name: 'api' }], connections: { shop: { holds: 'tickets', preset: 'github', repos: ['web'] }, back: { holds: 'tickets', preset: 'github', repos: ['api'] } } },
+  'CLAUDE.md': '# Acme\n',
+  'web/README.md': '# web\n',
+  'api/README.md': '# api\n',
+  'work/login-redirect/STATE.md': state('login-redirect', ticket),
+}))
+
+test("prep names the answer connections --item gives from outside the repos where a ticket could be held by more than one, which names one in a repo's folder", () => {
+  const root = twoRepos('#41')
+  const opens = 'more than one connection holds tickets that'
+
+  const outside = run(['connections', '--item', 'login-redirect'], { cwd: root })
+
+  assert.equal(outside.code, 1)
+  assert.ok(outside.stderr.startsWith(`context-central connections: ${opens} `), outside.stderr)
+  assert.match(run(['connections', '--item', 'login-redirect'], { cwd: join(root, 'api') }).stdout, /^back /)
+  assert.ok(step('prep', '6. Tracker brief').includes(`\`${opens}\``))
+})
+
 test('a map that records no connection says so of a reference, and its setting reads as empty', () => {
   const unrecorded = tree(makeTree({ 'estate.json': { contextCentral: 1, name: 'acme' }, 'CLAUDE.md': '# Acme\n' }))
 
@@ -769,7 +789,7 @@ test("a research written as the skill's layout shows it is one the plugin reads 
   assert.deepEqual(opened.slice(2, 6), [
     'facts: 4 stand, 1 superseded; the next is F11',
     'sources: 4 saved, 1 linked from PROJ-12; the next is 06, and 02 in PROJ-12',
-    'rounds: 3, the last on 2026-11-22, stopped: a round added no fact and no lead',
+    'rounds: 3, the last on 2026-11-22, stopped: the cap of the depth was reached: 3 rounds',
     'check again by: 2026-11-29, 318 days off',
   ])
   assert.equal(linted, 'ok\n')
@@ -946,6 +966,22 @@ test('the entry a check of a research writes in its log, as the skill shows it f
   assert.equal(afterTheFirst, 'rounds: 4, the last on 2026-11-29, stopped: the check was done')
   assert.equal(rounds(), 'rounds: 5, the last on 2026-11-29, stopped: the check was done')
   assert.deepEqual(run(['lint'], { cwd: root }).stdout.split('\n').filter(line => line.includes('research/gateway-limits')), [])
+})
+
+test('research moves facts off a sheet past its size with research split, as it types the line, and that command prints the line it goes on by', () => {
+  const folder = referenceText('research', 'references/folder.md')
+  const facts = Array.from({ length: 14 }, (_, at) => `- **F${at + 1}** \`inferred\` A limit is set.`)
+  const root = tree(acme({ 'research/gateway-limits/index.md': ['---', 'research: gateway-limits', '---', '# Limits', '', '## Facts', '', ...facts, ''].join('\n') }, { budgets: { researchSheetBytes: 500 } }))
+  const typed = /`context-central (research split [^`]*)`/.exec(folder)?.[1] ?? ''
+
+  const before = run(['research', 'open', 'gateway-limits'], { cwd: root }).stdout
+  const moved = run(typed.replace('<name>', 'gateway-limits').replace('<subject>', 'limits').split(' '), { cwd: root })
+
+  assert.match(before, /^sheet: .* past /m)
+  assert.equal(moved.code, 0, moved.stderr)
+  assert.match(moved.stdout.trimEnd().split('\n').at(-1) ?? '', /^sheet: (?!.* past )/)
+  assert.ok(existsSync(join(root, 'research', 'gateway-limits', 'facts-limits.md')))
+  assert.ok(folder.includes('`facts-<subject>.md`') && folder.includes('`sheet:`'))
 })
 
 test("research hands a research over with research handover, and names the two flags it takes, how each line it prints opens or ends, and how a refusal opens on the error stream, for a link, for a kind no source has and for a folder inside the map", () => {

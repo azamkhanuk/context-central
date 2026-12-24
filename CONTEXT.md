@@ -60,7 +60,7 @@ _Avoid_:
 **Research**: One question's findings, kept as a folder of its own in the map under a short name: the fact sheet, the research brief, the log, the set-aside list, the reading and the saved sources. It is added to by rounds and never rewritten, and nothing in it names a step.
 _Avoid_: research note, report
 
-**Fact sheet**: The first file of a research, `index.md`, which a planner that knows nothing of the plugin can read: how to read the folder, the questions, the day to check it again by, what was not reached, the numbered facts that stand and the list of sources.
+**Fact sheet**: The first file of a research, `index.md`, which a planner that knows nothing of the plugin can read: how to read the folder, the questions, the day to check it again by, what was not reached, the numbered facts that stand and the list of sources. Past its size, facts are moved word for word to pages beside it, one for each subject, and the sheet lists each page with the numbers it holds.
 _Avoid_: summary, index
 
 **Fact**: One thing a research found, in one sentence, with its number, its mark and every source that says it. Two sources that say one thing are one fact. Its words never change and its number is never used again.
@@ -72,7 +72,7 @@ _Avoid_:
 **Superseded**: The state of a fact that no longer stands. A newer fact takes its place on the fact sheet and names its number, the day and the reason. The superseded fact leaves the sheet and is kept in the research's log, word for word under its number.
 _Avoid_: outdated, replaced
 
-**Research brief**: The file of a research that is written before any gathering and agreed once: the questions, as questions about what is, the sources to cover, the depth, what is out of scope and the start line. A later round adds its questions to it. The brief prep writes for a ticket is another thing.
+**Research brief**: The file of a research that is written before any gathering but the item's own ticket, and agreed once: the questions, as questions about what is, the sources to cover, the depth, what is out of scope and the start line. A later round adds its questions to it. The brief prep writes for a ticket is another thing.
 _Avoid_: plan
 
 **Start line**: What a research run says before it gathers, to the person and into the research brief: the connections it goes with and how each is reached and searched, the session's tools that the map does not record, and each kind the question needs that nothing reaches.
@@ -87,13 +87,13 @@ _Avoid_: effort, level
 **Sweep**: A search of one connection for leads on the research brief's questions, through the search its entry names or its server offers. It returns leads and writes nothing.
 _Avoid_:
 
-**Lead**: Something a sweep or a source points at that may bear on a question: a title, an address, a date and why. It is fetched in full or set aside with its reason, and never dropped.
+**Lead**: Something a sweep or a source points at that may bear on a question: a title, an address, a date and why. It is fetched in full, or is a gap where nothing reaches it, and never dropped. Only two kinds may be set aside unread, with the reason: one that a search returned and no source names, on what its own line says, and one that no source names but those already set aside.
 _Avoid_:
 
 **Gap**: Something a research wanted and could not reach, written down when it is met: what was wanted, what pointed at it and how to connect it.
 _Avoid_:
 
-**Set-aside list**: The file of a research that holds what the researcher judged beside the point, each entry with its source and one line of reason. The person moves an entry in or out, and a later round keeps to those marks.
+**Set-aside list**: The file of a research that holds what the researcher judged beside the point, each entry with its source and one line of reason. The person moves an entry in or out, and a later round keeps to those marks. The run brings one in itself in a single case: an entry set aside unread, once a source that is kept names it.
 _Avoid_:
 
 **Reading**: The file of a research written for the person: the four groups, pointing at fact numbers, with the recommendations and their rulings, and a dated part for each run. It is laid out by a template the estate can name.
@@ -102,8 +102,11 @@ _Avoid_:
 **Hand-over**: A copy of one research in a folder outside the map that stands by itself. Each file of its item's saved sources that the research links is copied in, the kinds of source the person names are left out, and no link in it leads outside it but a full address.
 _Avoid_: export, archive
 
-**Taken alone**: Research installed and run as a skill by itself, with no plugin loaded: it names no step at the end, and hands each kind of reading to a subagent of the host with the agent's brief.
+**Taken alone**: Research installed and run as a skill by itself, with no plugin loaded: it names no step at the end, and hands each kind of reading to a subagent of the host with the agent's text.
 _Avoid_: standalone
+
+**Agent's text**: What one of the plugin's agents works from: the whole of its file below the head. The plugin's agent holds it, and a subagent of the host that does the agent's work is handed it whole in its prompt.
+_Avoid_: brief, instructions
 
 **Standards note**: The node under `standards/` named after one repo: how its code is designed, written, tested and reviewed, in four parts. A repo whose name cannot name a node takes the first file it lists in that folder that is not named after another repo. Every rule names its source, the file that shows it, the person who said it or the review it was learned from, and the note names the commit its lines were read at. A repo's own instruction files are listed under `standards` on its entry and never copied into it. The plugin ships none and knows no language.
 _Avoid_: style guide, coding guidelines, rulebook, skill
@@ -129,6 +132,9 @@ _Avoid_: ticket, task, issue, story
 **State file**: A work item's `STATE.md`: where it stands, what is done, what is next, what blocks it, its standing traps, and where the detail lives. It is the first pointer the resolver lists for the item, and it is kept under 10,000 characters.
 _Avoid_: status file, handover, start-here note
 
+**Open questions note**: The file of a work item that prep writes in place of a spec where nobody is there to answer: each question with the answer it recommends, what no question touches, and the code it read with its commit. The state file's Next names it, and the next prep starts from it.
+_Avoid_: draft spec
+
 **Entry file**: The file a work item is entered through: its state file, or for an older item its start-here file, its single note or its README.
 _Avoid_: start file, landing file, index file
 
@@ -147,7 +153,7 @@ _Avoid_: attachments, assets, artefacts
 **Live index**: The list of work items in flight, one line each, that the session-start hook puts in context, with one line for the repo the session starts in, where that repo has a note. Where the list is over its budget it holds the items whose state files were written last, and counts the rest. It is built fresh each time, so it holds nothing that can go stale.
 _Avoid_: status board, in-flight table, dashboard
 
-**Resolver**: The part of the plugin that turns a prompt or query into pointers. It answers for a work item, a link that belongs to a connection, a repo name or free text, and says nothing when it is not confident. Free text finds a note only where one of the words matched is in its name, its title or a heading, and in a prompt a word counts for less the more notes hold it, unless the prompt is the whole name or title of a note. Beside its answer it says which ticket named has no work item. On the command line it has one more route, item words: when a query has two or more words of three letters or more that are not stop words, and all of them are in one work item's name and title and in no other's, the answer is that item. Only where none of these answers, it answers for a node's identifier, then a node's name, then a term of the glossary. A number alone that is no work item's ticket and no connection's reference goes to none of these: in a prompt it is given nothing, and on the command line it finds only the work item, or else the research, of exactly that name.
+**Resolver**: The part of the plugin that turns a prompt or query into pointers. It answers for a work item, a link that belongs to a connection, a repo name or free text, and says nothing when it is not confident. Free text finds a note only where one of the words matched is in its name, its title or a heading, and in a prompt a word counts for less the more notes hold it, unless the prompt is the whole name or title of a note. Beside its answer it says which ticket named has no work item. On the command line it has one more route, item words: when a query has two or more words of three letters or more that are not stop words, and all of them are in one work item's name and title and in no other's, the answer is that item. Only where none of these answers, it answers for a node's identifier, then a node's name, then a term of the glossary. A number alone that is no work item's ticket and no connection's reference goes to none of these: in a prompt it finds only the work item of exactly that name, and only where the name holds a letter, as `ab-12` does, and on the command line it finds the work item, or else the research, of exactly that name, whether or not it holds one.
 _Avoid_: router, search, retriever
 
 **Pointer**: One line the resolver returns: a file's path, its size, and why it is listed. A pointer is a fact about where something is, never an instruction to read it.

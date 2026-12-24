@@ -100,7 +100,7 @@ Two rules keep it honest:
 
 - **Two hooks.** The host starts Node at every session start and at every prompt, for 15 and 10 seconds at most. A hook reads the map and its own small record of the session, and nothing else. In a git work tree it may start `git` once, and at a session's start it asks `git` whether the proof of each item in flight is whole, for two seconds at most.
 - **Its commands.** `context-central` runs when a session or you type it. Some commands start `git` to read what it tracks and ignores, which commit a recorded check ran on, and whether a line a standards note cites still reads as it did. `fetch`, `doctor`, `connections` and `detect` start the tool of a connection's preset, such as GitHub's, under your own sign-in, and `fetch page` starts `curl` to read one page of the web that you or a session named.
-- **Nothing is sent but a read.** The plugin itself opens no network connection and has no dependencies. Its own commands never post anywhere: what reaches the network is a tool one of them starts, a preset's or `curl`, and only for a read. Research reads the web through the host's own tools and through `fetch page`, and a connection through the server, command or skill your estate names for it. The skill asks it to post nothing, and only its agents' briefs hold them to that.
+- **Nothing is sent but a read.** The plugin itself opens no network connection and has no dependencies. Its own commands never post anywhere: what reaches the network is a tool one of them starts, a preset's or `curl`, and only for a read. Research reads the web through the host's own tools and through `fetch page`, and a connection through the server, command or skill your estate names for it. The skill asks it to post nothing, and only its agents' own text holds them to that.
 
 [What it runs, what it writes and how to remove it](docs/what-it-runs.md) has all of it: each program it starts, each place it writes outside the map, and how to take every trace away.
 
@@ -148,7 +148,7 @@ The README is the short version. Each part has a file of its own under `docs/`:
 | [Install, update and turn off](docs/install.md) | What it needs, installing from a session or a local clone, the Copilot command line, updating, what decides whether the plugin loads, the first run, two accounts on one machine, turning it off, and what stays put before 1.0 |
 | [What it runs, what it writes and how to remove it](docs/what-it-runs.md) | Every program the plugin starts, every place it writes outside the map, and how to remove all of it |
 | [A piece of work, step by step](docs/step-by-step.md) | What each of the five steps needs, asks and writes, the settings the build follows, how every step ends, and what the item's folder holds afterwards |
-| [Research](docs/research.md) | A research's folder of facts and sources, a run with its brief, rounds, stop and closing answer, adding to a research, checking it and handing it over, leaving it to run, the settings an estate extends it by, research taken alone with no plugin, where a host cannot hold it, and what the runs of 0.21.0 showed |
+| [Research](docs/research.md) | A research's folder of facts and sources, a run with its brief, rounds, stop and closing answer, adding to a research, checking it and handing it over, leaving it to run, the settings an estate extends it by, research taken alone with no plugin, where a host cannot hold it, and what the runs of 0.28.0 showed |
 | [The map](docs/map.md) | The two layouts, what each folder holds, an older item, the glossary, how a session in a git work tree reads and writes the map, the budget of each tier, and evidence |
 | [Connections](docs/connections.md) | How a connection is recorded, references, presets, the three ways a connection is read, and a pinned account |
 | [Standards and checks](docs/standards.md) | A repo's standards note, the files and the checks recorded beside it, what is done where none is recorded, how a note learns from review, and the proof of a build |
@@ -162,11 +162,11 @@ The README is the short version. Each part has a file of its own under `docs/`:
 
 ## What it does not do
 
-- Its own commands never post to a tracker or a code host. The fetcher holds every tool of the session, and only its brief keeps it to reading. A skill may post through a connection only where your write rules allow it and you approve the exact text.
+- Its own commands never post to a tracker or a code host. The fetcher holds every tool of the session, and only its own text keeps it to reading. A skill may post through a connection only where your write rules allow it and you approve the exact text.
 - It carries no coding standards of its own, for any language. A repo's standards are what the estate wrote in its standards note, and its checks are the commands the estate recorded.
 - It does not judge whether a note is true, and it never runs a check. `lint` and `graph` check size and links, and `lint` also checks that a claim marked `verified` names a source, that the proof of what was built is whole and that a line a standards note cites still reads as it did. They say what they find and hold nothing back.
 - On Windows it has not been tried in a live Claude Code session.
-- It ships a `bin/` folder, so claude.ai and Cowork do not install it. It is for Claude Code, and from 0.22.0 for the Copilot command line, where no skill has yet been run to its end with any model, and the six skills you type cannot be started in a run with nobody there. VS Code is not covered. The research skill alone is in the open skill format, and has been run only on Claude Code, where taken alone it named no step but swept its connection in one run of three and gave no subagent its brief whole, as [the changelog](CHANGELOG.md) has it.
+- It ships a `bin/` folder, so claude.ai and Cowork do not install it. It is for Claude Code, and from 0.22.0 for the Copilot command line, where no skill has yet been run to its end with any model, and the six skills you type cannot be started in a run with nobody there. VS Code is not covered. The research skill alone is in the open skill format, and has been run only on Claude Code, as [the changelog](CHANGELOG.md) has it.
 
 The full list is in [What it does not do](docs/limits.md).
 

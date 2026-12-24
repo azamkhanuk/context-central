@@ -60,6 +60,31 @@ export function writeWhole(path: string, text: string, mode = 0o666) {
   landWhole(path, beside => writeFileSync(beside, text, { flag: 'wx', mode }))
 }
 
+export function writeTogether(files: { path: string; text: string }[]) {
+  const before = files.map(({ path }) => ({ path, held: standsAt(path) ? readFileSync(path) : null }))
+  let written = 0
+  try {
+    for (const { path, text } of files) {
+      writeWhole(path, text)
+      written += 1
+    }
+  } catch (error) {
+    before.slice(0, written).forEach(putBack)
+    throw error
+  }
+}
+
+function putBack({ path, held }: { path: string; held: Buffer | null }) {
+  try {
+    if (held === null) rmSync(path)
+    else landWhole(path, beside => writeFileSync(beside, held, { flag: 'wx' }))
+  } catch (error) {
+    const { code } = error as NodeJS.ErrnoException
+    if (!code) throw error
+    throw new PluginError(`${path} was written and could not be put back as it was (${code})`)
+  }
+}
+
 export function copyWhole(from: string, path: string) {
   landWhole(path, beside => copyFileSync(from, beside, constants.COPYFILE_EXCL))
 }

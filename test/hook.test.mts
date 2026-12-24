@@ -904,6 +904,32 @@ test('a prompt that is a number alone is given nothing and leaves the active ite
   assert.deepEqual(JSON.parse(readFileSync(join(dir, 's1.json'), 'utf8')) as unknown, { delivered: ['item:PROJ-12'], active: 'PROJ-12' })
 })
 
+test('a prompt that is the whole name of a work item, a number with letters too few to count, is given that item once and makes it the active one', () => {
+  const item = (name: string) => `---\nitem: ${name}\ntitle: Cap the calls\nstatus: active\n---\n# ${name}\n`
+  const named = Object.fromEntries(['ab-12', 'x-7', 'the-42', 'é-9', '42', '42-'].map(name => [`work/${name}/STATE.md`, item(name)]))
+  const root = tree(acme({ ...named, 'work/no-3/notes/loose.md': '# Loose\n' }))
+  const dir = stateDir()
+  const prompted = (session: string, prompt: string) => fire('user-prompt-submit', { session_id: session, cwd: root, prompt }, { CONTEXT_CENTRAL_STATE_DIR: dir })
+  const active = (session: string) => (JSON.parse(readFileSync(join(dir, `${session}.json`), 'utf8')) as { active: unknown }).active
+
+  for (const [at, [prompt, name]] of [['ab-12', 'ab-12'], ['AB-12', 'ab-12'], [' x-7 \n', 'x-7'], ['the-42', 'the-42'], ['é-9', 'é-9']].entries()) {
+    assert.equal(context(prompted(`s${at}`, prompt)).split('\n')[0], `Context for work item ${name}:`, prompt)
+    assert.equal(active(`s${at}`), name, prompt)
+    silent(prompted(`s${at}`, prompt))
+  }
+  for (const prompt of ['42', '42?', 'the 42', 'the 42?', '42-', 'ab-12?', '(ab-12)', 'ab 12', 'ab-7', 'no-3', '12']) silent(prompted('other', prompt))
+})
+
+test('a prompt such as ab-12 that a connection reads as a ticket is answered as a ticket, though a work item bears the name', () => {
+  const state = (name: string, ticket: string) => `---\nitem: ${name}\ntitle: Cap the calls\nstatus: active\n${ticket}---\n# ${name}\n`
+  const root = tree(acme({ 'work/ab-12/STATE.md': state('ab-12', ''), 'work/cap/STATE.md': state('cap', 'ticket: ab-13\n') }, { tracker: { type: 'jira', site: 'https://tracker.acme.example', projects: ['AB'], keyPatterns: ['AB-\\d+'] } }))
+  const first = (prompt: string) => context(fire('user-prompt-submit', { session_id: 's1', cwd: root, prompt }, { CONTEXT_CENTRAL_STATE_DIR: stateDir() })).split('\n')[0]
+
+  assert.equal(first('ab-12'), 'Context for work item ab-12:')
+  assert.equal(first('AB-13'), 'Context for work item cap:')
+  assert.equal(first('AB-14'), 'AB-14 reads as a ticket of connection jira. No work item answers to it.')
+})
+
 test("a work item's design is a pointer in the hook's answer too", () => {
   const root = tree(acme({ 'work/PROJ-12/DESIGN.md': '# Design\n' }))
 

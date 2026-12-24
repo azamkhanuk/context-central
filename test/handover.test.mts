@@ -14,7 +14,7 @@ const CHAT = '03-2026-01-14-chat-retries-full-text.md'
 const MAIL = '04-2026-01-14-mail-limits-full-text.md'
 const QUOTA = '05-2026-01-14-mail-quota-full-text.md'
 const GONE = '(left out of this copy)'
-const USAGE = 'expected one of: new <name> [--title <title>] [--item <item>] [--json], open <name> [--json], moved <name> [--json], handover <name> <folder> [--without <kind>]... [--reading]'
+const USAGE = 'expected one of: new <name> [--title <title>] [--item <item>] [--json], open <name> [--json], moved <name> [--json], split <name> <subject> <fact>..., handover <name> <folder> [--without <kind>]... [--reading]'
 const BY_MODE = process.getuid?.() === 0 ? { skip: 'root writes a folder whatever its mode' } : notOnWindows('a folder on Windows is not closed to writing by its mode')
 const LINKS = notOnWindows('symlinks need a right most Windows accounts lack')
 const ONE_NAME_UNDER_BOTH_CASES = (() => {
