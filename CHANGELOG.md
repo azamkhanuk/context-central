@@ -25,7 +25,7 @@ For a map that already exists:
 - In a work tree of a repository that is bare and whose git folder is named `.git`, `where` and the index call what the work tree is of the repository, where they said the checkout.
 - A session that starts in a repo by the path of its link in the map's folder is given the hub's text on Claude Code too.
 - The line that says no map was found gains a sentence in a git repository. Its first words are as they were, and in a folder of no repository all of it is.
-- `init --plain` refuses in a repo that has a signpost and no map of its own, and names the map it leads to. In a work tree of a bare repository in the map's folder it says that a map covers the folder already.
+- `init --plain` refuses in a repo that has a signpost and no map of its own, and names the map it leads to. In a work tree of a bare repository or of a submodule in the map's folder it says that a map covers the folder already.
 - Nothing else changes: no file of the map is rewritten, no setting is new, and no repo's git config is written but by `signpost`.
 
 ## 0.28.0 - 2026-12-24

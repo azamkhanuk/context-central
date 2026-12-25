@@ -242,7 +242,7 @@ test('two repos registered in one repository share one signpost, which the secon
   assert.equal(signposted(one, one.hub).stdout, lines(`app: signpost written in ${configOf(one, one.repos[0])}, which leads to ${one.mapDir}`, 'docs: has its signpost already'))
 })
 
-const WRITE_ANEW = '"context-central signpost", run from the folder of the map that registers this repository, writes it anew, and "git config --local --unset-all contextcentral.map", run here, takes it away.'
+const WRITE_ANEW = '"context-central signpost", run from the folder of the map that registers that repository, writes it anew, and "git config --local --unset-all contextcentral.map", run in that repository, takes it away.'
 const PLAIN_MAP = (cwd: string) => `no context map found from ${cwd}. "context-central init --plain --dry-run" lists what a plain map would write here, and /context-central:onboard sets a map up.`
 const doctorIn = (one: MapWithReposOutside, cwd: string) => run(['doctor'], withEnv(one, cwd))
 const asOneLine = (said: string) => said.replaceAll('"', '').slice(0, -1).replace(/\. (\w)/g, (_, first: string) => `; ${first.toLowerCase()}`)
@@ -274,13 +274,15 @@ test('a signpost that is passed over is named with where it leads and why, by a 
 
   for (const [value, why] of passedOver) {
     signpost(one, checkout, value)
-    const led = `his repository's signpost leads to ${value || '""'} and was not followed: ${why}.`
     for (const cwd of [checkout, trees[1]]) {
+      const led = `he signpost of the repository at ${cwd} leads to ${value || '""'} and was not followed: ${why}.`
       const said = `no context map found from ${cwd}. T${led} ${WRITE_ANEW}`
       assert.deepEqual(where(one, cwd), { code: 1, stdout: '', stderr: `context-central where: ${said}\n` })
       assert.equal(doctorIn(one, cwd).stdout, `ok   node\nFIX  config: no context map found from ${cwd}; t${led.slice(0, -1)}; ${WRITE_ANEW.replaceAll('"', '').slice(0, -1)}\n`)
       for (const flags of [[], ['--dry-run']]) {
-        assert.deepEqual(run(['init', '--plain', ...flags], withEnv(one, cwd)), { code: 1, stdout: '', stderr: `context-central init: t${led} No second map is made here: ${WRITE_ANEW}\n` })
+        const refused = { code: 1, stdout: '', stderr: `context-central init: t${led} No second map is made here: ${WRITE_ANEW}\n` }
+        assert.deepEqual(run(['init', '--plain', ...flags], withEnv(one, cwd)), refused)
+        assert.deepEqual(run(['init', cwd, '--plain', ...flags], withEnv(one, one.hub)), refused)
       }
     }
   }
@@ -293,10 +295,10 @@ test('a signpost git cannot read is said to be unread, with the config that hold
   const one = made({ only: ['web'], trees: false })
   const [web] = one.repos
   appendFileSync(configOf(one, web), '[broken\n')
-  const led = `his repository's signpost was not followed: git could not read ${configOf(one, web)}.`
+  const led = `he signpost of the repository at ${web.checkout} was not followed: git could not read ${configOf(one, web)}.`
 
-  assert.equal(where(one, web.checkout).stderr, `context-central where: no context map found from ${web.checkout}. T${led} "git status", run here, says why.\n`)
-  assert.equal(run(['init', '--plain'], withEnv(one, web.checkout)).stderr, `context-central init: t${led} No second map is made here: "git status", run here, says why.\n`)
+  assert.equal(where(one, web.checkout).stderr, `context-central where: no context map found from ${web.checkout}. T${led} "git status", run in that repository, says why.\n`)
+  assert.equal(run(['init', '--plain'], withEnv(one, web.checkout)).stderr, `context-central init: t${led} No second map is made here: "git status", run in that repository, says why.\n`)
   assert.equal(signposted(one, one.hub).code, 1)
 })
 
@@ -370,7 +372,7 @@ test('a git that does not answer leaves the signpost unread, and the line says s
   const { code, stderr } = where(one, web.checkout, { PATH: `${silent}:${process.env.PATH}` })
 
   assert.equal(code, 1)
-  assert.match(stderr, new RegExp(`was not followed: git could not read .*\\. "git status", run here, says why\\.\\n$`))
+  assert.match(stderr, new RegExp(`was not followed: git could not read .*\\. "git status", run in that repository, says why\\.\\n$`))
 })
 
 test('doctor says a signpost git cannot read is one, beside a repo that has none, and checks none where git is not on the PATH', () => {

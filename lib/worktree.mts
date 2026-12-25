@@ -142,9 +142,14 @@ export function linkedTreesOf(git: string) {
   })
 }
 
+// A sparse checkout has git move the word bare to config.worktree.
+function isBare(here: Checkout) {
+  return [configOf(here), join(here.git, 'config.worktree')].some(config => BARE.test(read(config) ?? ''))
+}
+
 export function whatItIsOf({ main }: WorkTree) {
   const here = entryAt(join(main, GIT)) ? checkoutOf(main) : null
-  const isACheckout = here !== null && (here.linked || !BARE.test(read(configOf(here)) ?? ''))
+  const isACheckout = here !== null && (here.linked || !isBare(here))
   return `the ${isACheckout ? 'checkout' : 'repository'} at ${main}`
 }
 

@@ -43,6 +43,23 @@ for (const layout of ['inner', 'root'] as const) {
   })
 }
 
+test('a draft whose file has gone from the map leaves the others known for what they are, and one that a file stands in the way of is refused by its place', () => {
+  const one = made({ only: ['web'] })
+  const [, cwd] = one.repos[0].trees
+  draft(one, cwd, STATE, 'repos/web.md')
+  rmSync(join(one.mapDir, STATE))
+  draft(one, cwd, STATE)
+  writeFileSync(join(one.mapDir, 'repos/web.md'), '# web, changed\n')
+
+  const [drafted] = draft(one, cwd, 'repos/web.md').stdout.split('\n')
+  assert.equal(readFileSync(drafted, 'utf8'), '# web, changed\n')
+  assert.equal(take(one, cwd).code, 0)
+
+  mkdirSync(join(cwd, '.context-central'))
+  writeFileSync(join(cwd, '.context-central/repos'), 'a file\n')
+  assert.deepEqual(draft(one, cwd, 'repos/web.md'), { code: 1, stdout: '', stderr: 'context-central draft: repos is a file, not a folder, so nothing can be written under it\n' })
+})
+
 test("in the main checkout of a repo outside the estate root draft prints the map's own file, and take says that a file is written in place there", () => {
   const one = made({ trees: false })
 
@@ -184,6 +201,8 @@ test('a repository kept bare in a .git folder, in a folder a .git file names, or
     const [second, name] = [join(folder, 'second'), relative(one.base, folder)]
     assert.equal(ofIt(`../${name}`, second), `work tree: ${second}, of the repository at ${folder}`)
     assert.equal(ofIt(`../${name}/first`, second), `work tree: ${second}, of the checkout at ${join(folder, 'first')}`)
+    git(one, second, 'sparse-checkout', 'set', 'docs')
+    assert.equal(ofIt(`../${name}`, second), `work tree: ${second}, of the repository at ${folder}`)
   }
 })
 

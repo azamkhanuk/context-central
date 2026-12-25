@@ -286,13 +286,15 @@ export function whyNoMap(dir: string, env: Env, shown = quoted): string[] {
 
 export function signpostPassedOver(dir: string, env: Env, shown = quoted): [what: string, whatToDo: string] | null {
   const here = checkoutOf(placeOf(dir))
-  const signpost = here && signpostOf(here, env)
+  if (!here) return null
+  const signpost = signpostOf(here, env)
   if (!signpost?.passedOver) return null
   const { leadsTo, passedOver } = signpost
-  if (leadsTo === null) return [`this repository's signpost was not followed: ${passedOver}`, `${shown('git status')}, run here, says why`]
+  const itsSignpost = `the signpost of the repository at ${here.root}`
+  if (leadsTo === null) return [`${itsSignpost} was not followed: ${passedOver}`, `${shown('git status')}, run in that repository, says why`]
   return [
-    `this repository's signpost leads to ${leadsTo} and was not followed: ${passedOver}`,
-    `${shown('context-central signpost')}, run from the folder of the map that registers this repository, writes it anew, and ${shown(`git config --local --unset-all ${SIGNPOST}`)}, run here, takes it away`,
+    `${itsSignpost} leads to ${leadsTo} and was not followed: ${passedOver}`,
+    `${shown('context-central signpost')}, run from the folder of the map that registers that repository, writes it anew, and ${shown(`git config --local --unset-all ${SIGNPOST}`)}, run in that repository, takes it away`,
   ]
 }
 
