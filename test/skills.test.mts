@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { ACME_FILES, REPO, SOLO_STATE, acme, checkout, disposable, git, makeTree, run, solo, workTree } from './helpers.mts'
+import { ACME_FILES, REPO, SOLO_STATE, acme, byTrueNames, checkout, disposable, git, makeTree, run, solo, workTree } from './helpers.mts'
 import type { Checkout, Json } from './helpers.mts'
 
 const SKILLS = ['onboard', 'standards', 'research', 'prep', 'design', 'implement', 'checkpoint']
@@ -343,7 +343,7 @@ test('design and implement name the line standards prints for a repo the map doe
 })
 
 test('onboard runs signpost once the map is written, which has the map found from a repo the answers register outside the folder and prints a line for it', () => {
-  const made = checkout({ 'README.md': '# web\n' }, 'web', { 'answers.json': { layout: 'root', git: false, config: { contextCentral: 1, name: 'acme', repos: [{ name: 'web', path: '../web' }] } } })
+  const made = byTrueNames(checkout({ 'README.md': '# web\n' }, 'web', { 'answers.json': { layout: 'root', git: false, config: { contextCentral: 1, name: 'acme', repos: [{ name: 'web', path: '../web' }] } } }))
   const estate = join(tree(made.base), 'acme')
   mkdirSync(estate)
   const options = { cwd: estate, env: made.env }

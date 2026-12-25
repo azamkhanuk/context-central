@@ -212,6 +212,10 @@ export function solo(extraFiles: TreeFiles = {}) {
   return checkout({ ...SOLO_FILES, ...extraFiles })
 }
 
+export function byTrueNames(made: Checkout): Checkout {
+  return { ...made, base: realpathSync.native(made.base), main: realpathSync.native(made.main) }
+}
+
 export function workTree(made: Checkout, path: string, branch = 'work/limit') {
   git(made, made.main, 'worktree', 'add', '-q', path, '-b', branch)
   return path

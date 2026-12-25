@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { appendFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { SIGNPOST, SOLO_CONFIG, belowIt, checkout, disposable, fewAtATime, git, makeTree, mapWithReposOutside, placesOf, run, signpost, whereJson, withEnv, workTree } from './helpers.mts'
+import { SIGNPOST, SOLO_CONFIG, belowIt, byTrueNames, checkout, disposable, fewAtATime, git, makeTree, mapWithReposOutside, placesOf, run, signpost, whereJson, withEnv, workTree } from './helpers.mts'
 import type { Env, MapWithReposOutside, Outside, Where } from './helpers.mts'
 
 const tree = disposable()
@@ -138,7 +138,7 @@ test('a folder the estate leaves alone stays silent where a repo outside lies in
 
 test('a map that lies in the repository whose other folder it registers answers in both, and what lies under its own root is not that repo', () => {
   const map = { contextCentral: 1, name: 'acme', repos: [{ name: 'shop', path: '../shop' }] }
-  const one = checkout({ '.gitignore': '.context-central/\n', 'hub/.context-central/estate.json': map, 'hub/notes/a.md': '# A\n', 'shop/app.js': 'export {}\n' }, 'mono')
+  const one = byTrueNames(checkout({ '.gitignore': '.context-central/\n', 'hub/.context-central/estate.json': map, 'hub/notes/a.md': '# A\n', 'shop/app.js': 'export {}\n' }, 'mono'))
   tree(one.base)
   const linked = workTree(one, join(one.base, 'linked'))
   git(one, one.main, 'config', '--local', SIGNPOST, join(one.main, 'hub/.context-central'))
