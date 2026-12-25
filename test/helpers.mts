@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process'
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { after } from 'node:test'
@@ -211,6 +211,74 @@ export function solo(extraFiles: TreeFiles = {}) {
 export function workTree(made: Checkout, path: string, branch = 'work/limit') {
   git(made, made.main, 'worktree', 'add', '-q', path, '-b', branch)
   return path
+}
+
+export interface Outside {
+  name: string
+  folder: string
+  checkout: string
+  trees: string[]
+}
+
+export interface MapWithReposOutside {
+  base: string
+  hub: string
+  mapDir: string
+  env: Env
+  repos: Outside[]
+}
+
+export const HUB_TEXT = 'Every total is rounded once, at the till.'
+const RATE_LIMIT = '---\nitem: PROJ-12\ntitle: Rate limit the gateway\nstatus: active\n---\n# PROJ-12: Rate limit the gateway\n\n## Where it stands\n\nNot built.\n'
+const BELOW = 'packages/app'
+const REGISTERED: [name: string, path: string, checkout: string][] = [
+  ['web', '../web', 'web'],
+  ['api', 'api', 'far/api'],
+  ['app', `../mono/${BELOW}`, 'mono'],
+  ['bare', '../bare main', 'bare main'],
+  ['sub', '../super/sub', 'super/sub'],
+]
+
+export function mapWithReposOutside({ layout = 'inner', only = undefined, signposts = true, trees = true, config = {}, files = {} }: { layout?: 'inner' | 'root', only?: string[], signposts?: boolean, trees?: boolean, config?: { [key: string]: Json }, files?: TreeFiles } = {}): MapWithReposOutside {
+  const shapes = REGISTERED.filter(([name]) => !only || only.includes(name))
+  const inMap = layout === 'inner' ? 'hub/.context-central' : 'hub'
+  const base = realpathSync.native(makeTree({
+    gitconfig: '[protocol "file"]\n\tallow = always\n',
+    [`${inMap}/estate.json`]: { contextCentral: 1, name: 'acme', repos: shapes.map(([name, path]) => ({ name, path, checks: ['./check.sh'] })), connections: {}, ...config },
+    ...Object.fromEntries(shapes.map(([name]) => [`${inMap}/repos/${name}.md`, `# ${name}\n`])),
+    [`${inMap}/work/PROJ-12/STATE.md`]: RATE_LIMIT,
+    'hub/CLAUDE.md': `# Acme\n\n${HUB_TEXT}\n`,
+    'source/.gitignore': '.worktrees/\n',
+    [`source/${BELOW}/src/app.js`]: 'export {}\n',
+    'source/RULES.md': '# Rules\n',
+    'source/docs/guide.md': '# Guide\n',
+    ...files,
+  }))
+  const made = { base, env: { GIT_CONFIG_GLOBAL: join(base, 'gitconfig'), GIT_CONFIG_NOSYSTEM: '1' } }
+  const [hub, source] = [join(base, 'hub'), join(base, 'source')]
+  const mapDir = join(base, ...inMap.split('/'))
+  const first = (dir: string) => [['init', '-q', '-b', 'main'], ['add', '-A'], ['commit', '-q', '-m', 'first']].forEach(args => git(made, dir, ...args))
+  first(source)
+  const repos = shapes.map(([name, path, at]) => {
+    const checkout = join(base, ...at.split('/'))
+    mkdirSync(dirname(checkout), { recursive: true })
+    if (name === 'bare') {
+      git(made, base, 'clone', '-q', '--bare', source, join(base, 'bare.git'))
+      git(made, join(base, 'bare.git'), 'worktree', 'add', '-q', checkout, 'main')
+    } else if (name === 'sub') {
+      first(join(base, 'super'))
+      git(made, join(base, 'super'), 'submodule', 'add', '-q', source, 'sub')
+    } else git(made, base, 'clone', '-q', source, checkout)
+    if (name === 'api') symlinkSync(checkout, join(hub, 'api'), 'junction')
+    if (signposts) git(made, checkout, 'config', '--local', 'contextcentral.map', mapDir)
+    const ofIt = trees ? [join(checkout, '.worktrees', 'limit'), join(base, `${name}-limit`), join(hub, '.worktrees', name)] : []
+    ofIt.forEach((tree, at) => {
+      git(made, checkout, 'worktree', 'add', '-q', '-b', `work/limit-${at}`, tree)
+      git(made, tree, 'commit', '-q', '--allow-empty', '-m', `limit ${at}`)
+    })
+    return { name, folder: name === 'app' ? join(checkout, ...BELOW.split('/')) : checkout, checkout, trees: ofIt }
+  })
+  return { ...made, hub, mapDir, repos }
 }
 
 export const ACME_SHOT = 'work/PROJ-12/evidence/2026-01-14-limit-reached.png'

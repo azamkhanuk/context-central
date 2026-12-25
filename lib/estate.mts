@@ -3,12 +3,14 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import { isObject, list, patterns, skillName, strings, text } from './checks.mts'
 import { connectionsOfOldMap, readConnections, unaskedOn } from './connections.mts'
 import { ConfigError, PluginError } from './errors.mts'
+import { inTheEstate, outsideRepoAt, registeredIn } from './registered.mts'
 import { withoutBom } from './text.mts'
-import { gitTracks, holds, inMain, inTree, linkedWorkTree } from './worktree.mts'
+import { checkoutOf, gitTracks, holds, inMain, inTree, linkedWorkTree, placeOf, realPathOf, settingOf } from './worktree.mts'
 import type { Fail } from './checks.mts'
 import type { Env, Io } from './cli.mts'
 import type { Connection, Connections } from './connections.mts'
-import type { WorkTree } from './worktree.mts'
+import type { Registered } from './registered.mts'
+import type { Checkout, WorkTree } from './worktree.mts'
 
 export const CONFIG_FILE = 'estate.json'
 export const INNER_DIR = '.context-central'
@@ -137,6 +139,17 @@ export interface MapLocation {
   estateRoot: string
   mapDir: string
   workTree: WorkTree | null
+  outside: Checkout | null
+}
+
+type Found = Omit<MapLocation, 'workTree' | 'outside'>
+
+type Around = Omit<MapLocation, 'outside'>
+
+export interface Signpost {
+  leadsTo: string
+  map: Found | null
+  passedOver: string | null
 }
 
 export interface Estate extends MapLocation {
@@ -147,8 +160,69 @@ export interface Estate extends MapLocation {
 
 export type Coverage = 'root' | 'inside' | 'node' | `repo:${string}`
 
+export const SIGNPOST = 'contextcentral.map'
+
 export function findEstate(startDir: string, env: Env): MapLocation | null {
   const start = resolve(startDir)
+  const near = mapAround(start, env)
+  const place = placeOf(start)
+  const here = checkoutOf(place)
+  const beyond = near ? mapBeyond(near, env) : here && signpostOf(here, env)?.map
+  const found = beyond ? { ...beyond, workTree: null } : near
+  if (!found) return null
+  return here && !standsInTheEstate(found, start, place, here) ? seenFrom(found, place, here) : { ...found, outside: null }
+}
+
+export function signpostOf(here: Checkout, env: Env): Signpost | null {
+  const setting = settingOf(here, SIGNPOST, env)
+  if (!setting) return null
+  if ('unread' in setting) return { leadsTo: setting.unread, map: null, passedOver: 'git could not read it' }
+  const leadsTo = setting.value
+  const passedOver = (why: string) => ({ leadsTo, map: null, passedOver: why })
+  if (!isAbsolute(leadsTo)) return passedOver('it names no absolute path')
+  const map = mapIn(leadsTo)
+  if (!map) return passedOver('no map is there')
+  const repos = reposOf(map)
+  if (repos && registeredIn(map.estateRoot, repos, here).length === 0) return passedOver('the map there registers no repo that leads to this repository')
+  return { leadsTo, map, passedOver: null }
+}
+
+function standsInTheEstate({ estateRoot, workTree }: Around, start: string, place: string, here: Checkout) {
+  return (workTree !== null && holds(estateRoot, inMain(workTree, start))) || inTheEstate(estateRoot, place, here)
+}
+
+function seenFrom(found: Around, place: string, here: Checkout): MapLocation {
+  const lying = registeredIn(found.estateRoot, reposOf(found) ?? [], here)
+  const ours = lying.find(({ folder }) => holds(folder, place)) ?? lying[0]
+  if (!ours?.outside) return { ...found, outside: null }
+  const registeredAt = ours.checkout.root
+  const main = registeredAt === here.root ? (linkedWorkTree(here.root)?.main ?? here.git) : registeredAt
+  return { ...found, outside: here, workTree: here.linked ? { root: here.root, main } : null }
+}
+
+// Settings drafted in a work tree of a repo outside the estate root stand where a map of that work tree's own would.
+function mapBeyond(near: Found, env: Env): Found | null {
+  const tree = checkoutOf(placeOf(near.estateRoot))
+  if (!tree?.linked || realPathOf(near.mapDir) !== join(tree.root, INNER_DIR)) return null
+  const next = mapAbove(dirname(tree.root))
+  const above = next && (mapBeyond(next, env) ?? next)
+  const beyond = above ?? signpostOf(tree, env)?.map
+  if (!beyond) return null
+  const repos = reposOf(beyond)
+  const registers = repos ? registeredIn(beyond.estateRoot, repos, tree).some(({ outside }) => outside) : !above
+  return registers && gitTracks(tree.root, join(tree.root, INNER_DIR, CONFIG_FILE), env) === false ? beyond : null
+}
+
+function reposOf({ configPath }: Found) {
+  try {
+    return validateConfig(readWritten(configPath), configPath).repos
+  } catch (error) {
+    if (!(error instanceof ConfigError)) throw error
+    return null
+  }
+}
+
+function mapAround(start: string, env: Env): Around | null {
   const tree = linkedWorkTree(start)
   const near = mapAbove(start)
   if (!tree) return near && { ...near, workTree: null }
@@ -177,19 +251,43 @@ export function requireEstate(io: Io) {
 }
 
 export function coverage(estate: Estate, dir: string): Coverage | null {
+  const within = coverageWithin(estate, dir)
+  const outside = outsideAt(estate, dir, within)
+  return outside ? `repo:${outside.name}` : within
+}
+
+function coverageWithin(estate: Estate, dir: string): Coverage | null {
   const rel = relative(estate.estateRoot, inCheckout(estate, dir))
   if (rel.startsWith('..') || isAbsolute(rel)) return null
   if (rel === '') return 'root'
-  const under = (path: string) => rel === fromPosix(path) || rel.startsWith(fromPosix(path) + sep)
-  if (estate.config.leftAlone.some(under)) return null
+  if (isLeftAlone(estate, rel)) return null
   if (estate.layout === 'inner') return 'inside'
-  const repo = estate.config.repos.find(candidate => under(candidate.path))
+  const repo = estate.config.repos.find(candidate => isUnder(candidate.path, rel))
   if (repo) return `repo:${repo.name}`
-  return estate.config.nodeDirs.some(under) ? 'node' : null
+  return estate.config.nodeDirs.some(nodeDir => isUnder(nodeDir, rel)) ? 'node' : null
+}
+
+function outsideAt(estate: Estate, dir: string, within: Coverage | null): Repo | null {
+  if (within !== null && within !== 'inside') return null
+  const { estateRoot, config } = estate
+  const found = outsideRepoAt(estateRoot, config.repos, dir)
+  if (!found) return null
+  const asRegistered = join(estateRoot, found.repo.path, relative(found.folder, placeOf(resolve(dir))))
+  return [resolve(dir), asRegistered].some(path => isLeftAlone(estate, relative(estateRoot, path))) ? null : found.repo
+}
+
+function isLeftAlone({ config }: Estate, rel: string) {
+  return config.leftAlone.some(entry => isUnder(entry, rel))
+}
+
+function isUnder(path: string, rel: string) {
+  return rel === fromPosix(path) || rel.startsWith(fromPosix(path) + sep)
 }
 
 export function repoAt(estate: Estate, dir: string): Repo | null {
-  if (!coverage(estate, dir)) return null
+  const within = coverageWithin(estate, dir)
+  const outside = outsideAt(estate, dir, within)
+  if (outside || !within) return outside
   const here = inCheckout(estate, dir)
   const holding = estate.config.repos.filter(repo => {
     const root = resolve(estate.estateRoot, repo.path)
@@ -204,12 +302,21 @@ export function reposNamed({ config }: Estate, name: string) {
   return named
 }
 
-export function repoFolder({ estateRoot, workTree }: Estate, repo: Repo) {
+export function repoFolder(estate: Estate, repo: Repo) {
+  const { estateRoot, workTree, outside } = estate
   const folder = resolve(estateRoot, repo.path)
+  if (outside) return outsideHere(estate).find(one => one.repo === repo)?.folder ?? folder
   return workTree ? inTree(workTree, folder) : folder
 }
 
-export function standardsFiles({ estateRoot, mapDir, layout, config, workTree }: Estate, repo: Repo): StandardsFile[] {
+// Where two checkouts of one repository are registered, this one stands for the first alone.
+function outsideHere({ estateRoot, config, outside }: Estate): Registered[] {
+  const lying = outside ? registeredIn(estateRoot, config.repos, outside) : []
+  return lying.filter(one => one.outside && one.checkout.root === lying[0].checkout.root)
+}
+
+export function standardsFiles(estate: Estate, repo: Repo): StandardsFile[] {
+  const { estateRoot, mapDir, layout, config, workTree } = estate
   const folder = join(mapDir, STANDARDS_DIR)
   const kept = config.nodeDirs.includes(STANDARDS_DIR)
   const namedAfter = (name: string) => join(folder, `${name}.md`)
@@ -217,7 +324,12 @@ export function standardsFiles({ estateRoot, mapDir, layout, config, workTree }:
   const nameable = NODE_NAME.test(repo.name)
   const byName = kept && nameable && stateOf(named) === 'file' ? [{ rel: relative(estateRoot, named).split(sep).join('/'), path: named }] : []
   const ofTheMap = (path: string) => layout === 'inner' && holds(mapDir, path)
-  const here = (path: string) => (workTree && !ofTheMap(path) && stateOf(inTree(workTree, path)) === 'file' ? inTree(workTree, path) : path)
+  const outside = outsideHere(estate).map(({ repo, folder }) => ({ from: resolve(estateRoot, repo.path), to: folder }))
+  const moved = (path: string) => {
+    const under = outside.find(({ from }) => holds(from, path))
+    return under ? join(under.to, relative(under.from, path)) : workTree ? inTree(workTree, path) : path
+  }
+  const here = (path: string) => (!ofTheMap(path) && stateOf(moved(path)) === 'file' ? moved(path) : path)
   const listed = (repo.standards ?? []).map(rel => ({ rel, path: here(resolve(estateRoot, rel)) }))
   const seen = new Set<string>()
   const files = [...byName, ...listed]
@@ -249,12 +361,16 @@ function realPath(path: string) {
   }
 }
 
-function mapAbove(start: string): Omit<MapLocation, 'workTree'> | null {
+function mapIn(dir: string): Found | null {
+  const held = candidates(dir).find(({ configPath }) => isPluginConfig(configPath))
+  return held ? { ...held, mapDir: dirname(held.configPath) } : null
+}
+
+function mapAbove(start: string): Found | null {
   let dir = start
   for (;;) {
-    for (const { layout, configPath, estateRoot } of candidates(dir)) {
-      if (isPluginConfig(configPath)) return { layout, configPath, estateRoot, mapDir: dirname(configPath) }
-    }
+    const map = mapIn(dir)
+    if (map) return map
     const parent = dirname(dir)
     if (parent === dir) return null
     dir = parent
@@ -266,7 +382,7 @@ function isCopy(tree: WorkTree, configPath: string, env: Env) {
   return isPluginConfig(inMain(tree, configPath)) && gitTracks(tree.root, configPath, env) === false
 }
 
-function candidates(dir: string): Omit<MapLocation, 'mapDir' | 'workTree'>[] {
+function candidates(dir: string): Omit<Found, 'mapDir'>[] {
   const here = join(dir, CONFIG_FILE)
   return [
     basename(dir) === INNER_DIR ? { layout: 'inner', configPath: here, estateRoot: dirname(dir) } : { layout: 'root', configPath: here, estateRoot: dir },

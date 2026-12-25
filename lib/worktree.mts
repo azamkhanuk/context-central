@@ -8,6 +8,14 @@ export interface WorkTree {
   main: string
 }
 
+export interface Checkout {
+  root: string
+  git: string
+  linked: boolean
+}
+
+export type Setting = { value: string } | { unread: string } | null
+
 const GIT = '.git'
 const GITDIR = /^gitdir:\s*(.+?)\s*$/m
 const LISTED_ROOT = /^worktree (.+)$/gm
@@ -25,6 +33,31 @@ export function linkedWorkTree(dir: string): WorkTree | null {
   if (!root || !admin || !shared) return null
   const common = resolve(admin, shared)
   return basename(common) === GIT ? { root, main: spelledFrom(root, admin, dirname(common)) } : null
+}
+
+// A submodule and a clone whose git folder is kept apart have a .git file too, and only a linked work tree's folder names a shared one.
+export function checkoutOf(dir: string): Checkout | null {
+  const above = checkoutAbove(resolve(dir))
+  if (!above) return null
+  if (!above.linked) return { root: above.dir, git: join(above.dir, GIT), linked: false }
+  const admin = adminFolder(above.dir)
+  if (!admin || !entryAt(admin)) return null
+  const shared = read(join(admin, 'commondir'))
+  return { root: above.dir, git: shared ? resolve(admin, shared) : admin, linked: shared !== null }
+}
+
+export function sameRepository(one: Checkout, other: Checkout) {
+  const id = idOf(one.git)
+  return id !== null && id === idOf(other.git)
+}
+
+// Every hook asks this, so git is started only where the repository's own config names the section.
+export function settingOf({ root, git }: Checkout, name: string, env: Env): Setting {
+  const config = join(git, 'config')
+  if (!read(config)?.toLowerCase().includes(name.split('.')[0])) return null
+  const { status, stdout } = asked(root, ['config', '--file', config, '--null', '--get', name], env)
+  if (status === 0) return { value: stdout.split('\0')[0] }
+  return status === NOT_SO ? null : { unread: config }
 }
 
 export function inMain(tree: WorkTree, path: string) {
@@ -145,6 +178,10 @@ function checkoutAbove(start: string) {
 function gitSays(dir: string, flags: string[], env: Env) {
   const { status, stdout } = asked(dir, ['rev-parse', ...flags], env)
   return status === 0 ? stdout.split('\n').slice(0, flags.length) : []
+}
+
+export function placeOf(path: string): string {
+  return entryAt(path) || dirname(path) === path ? realPathOf(path) : join(placeOf(dirname(path)), basename(path))
 }
 
 // The native call alone gives a short name of Windows, such as RUNNER~1, in full, as git does.
