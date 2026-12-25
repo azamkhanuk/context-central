@@ -107,7 +107,7 @@ test('in a git work tree whose branch registers a repo that the main checkout do
   assert.match(signposted(one, next, 'nowhere').stderr, /no repo "nowhere" in this estate\. Its repos: web, api, late, part\./)
 })
 
-test('a map in a submodule is led to in its main checkout from a git work tree of it, and one in a bare repository in the work tree the command is run in', () => {
+test('a map in a submodule is led to in its main checkout from a git work tree of it, and one in a bare repository, or in a clone whose git folder is kept apart, in the work tree the command is run in', () => {
   const one = made({ only: ['web', 'api'], trees: false, signposts: false })
   const [{ checkout: web }, { checkout: api }] = one.repos
   const settings = (path: string) => JSON.stringify({ contextCentral: 1, name: 'acme', repos: [{ name: 'web', path }] })
@@ -124,10 +124,18 @@ test('a map in a submodule is led to in its main checkout from a git work tree o
   git(one, papers, 'worktree', 'add', '-q', '-b', 'work/next', papersNext)
   git(one, one.base, 'clone', '-q', '--bare', join(one.base, 'two'), join(one.base, 'two.git'))
   git(one, join(one.base, 'two.git'), 'worktree', 'add', '-q', bareNext, 'main')
+  mkdirSync(join(one.base, 'project'))
+  git(one, one.base, 'clone', '-q', '--bare', join(one.base, 'two'), join(one.base, 'project/.git'))
+  git(one, join(one.base, 'project/.git'), 'worktree', 'add', '-q', join(one.base, 'project/main'), 'main')
+  git(one, one.base, 'clone', '-q', '--separate-git-dir', join(one.base, 'kept'), join(one.base, 'two'), join(one.base, 'apart'))
+  git(one, join(one.base, 'apart'), 'worktree', 'add', '-q', '-b', 'work/next', join(one.base, 'apart-next'))
 
-  for (const cwd of [papersNext, bareNext]) assert.equal(signposted(one, cwd).code, 0, cwd)
-
-  assert.deepEqual([web, api].map(dir => valueIn(one, dir)), [papers, bareNext].map(dir => join(dir, '.context-central')))
+  assert.equal(signposted(one, papersNext).code, 0)
+  assert.equal(valueIn(one, web), join(papers, '.context-central'))
+  for (const cwd of [bareNext, join(one.base, 'project/main'), join(one.base, 'apart-next')]) {
+    assert.equal(signposted(one, cwd, 'web').code, 0, cwd)
+    assert.equal(valueIn(one, api), join(cwd, '.context-central'))
+  }
 })
 
 test('signpost writes anew one that leads to no map or to a map that does not register the repo, with where it led, and leaves one value of several', () => {

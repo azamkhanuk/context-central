@@ -47,13 +47,12 @@ export function checkoutOf(dir: string): Checkout | null {
   return { root: above.dir, git: shared ? resolve(admin, shared) : admin, linked: shared !== null }
 }
 
-// Null where no checkout of the repository is the main one, or none that git keeps a word of.
+// Null where no checkout is the main one, in a bare repository, and where git keeps no word of the place of the main one and answers with its own folder.
 export function mainOf(here: Checkout, env: Env): string | null {
   if (!here.linked) return here.root
-  const main = linkedWorkTree(here.root)?.main
-  if (main) return main
-  const setting = settingOf(here, 'core.worktree', env)
-  return setting && 'value' in setting && setting.value ? resolve(here.git, setting.value) : null
+  const [bare, top] = asked(here.git, ['--git-dir', here.git, 'rev-parse', '--is-bare-repository', '--show-toplevel'], env).stdout?.split('\n') ?? []
+  if (bare !== 'false') return null
+  return linkedWorkTree(here.root)?.main ?? (realPathOf(top) === realPathOf(here.git) ? null : resolve(top))
 }
 
 export function sameRepository(one: Checkout, other: Checkout) {
