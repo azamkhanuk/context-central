@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { appendFileSync, cpSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { test } from 'node:test'
 import { SOLO_CONFIG, checkout, disposable, git, makeTree, mapWithReposOutside, run, together, workTree } from './helpers.mts'
@@ -435,4 +435,71 @@ test('two repos registered in one repository share one signpost, which the secon
   const one = made({ only: ['app'], signposts: false, trees: false, config: { repos: [{ name: 'app', path: '../mono/packages/app' }, { name: 'docs', path: '../mono/docs' }] } })
 
   assert.equal(signposted(one, one.hub).stdout, lines(`app: signpost written in ${configOf(one, one.repos[0])}, which leads to ${one.mapDir}`, 'docs: has its signpost already'))
+})
+
+const WRITE_ANEW = '"context-central signpost", run from the folder of the map that registers this repository, writes it anew, and "git config --local --unset-all contextcentral.map", run here, takes it away.'
+const PLAIN_MAP = (cwd: string) => `no context map found from ${cwd}. "context-central init --plain --dry-run" lists what a plain map would write here, and /context-central:onboard sets a map up.`
+const doctorIn = (one: MapWithReposOutside, cwd: string) => run(['doctor'], withEnv(one, cwd))
+const asOneLine = (said: string) => said.replaceAll('"', '').slice(0, -1).replace(/\. (\w)/g, (_, first: string) => `; ${first.toLowerCase()}`)
+
+test('with no map and no signpost a command in a git repository says that a map elsewhere may register it, and in a folder of no repository it says what it said before', () => {
+  const one = made({ only: ['web'], signposts: false, files: { 'plain/a.txt': 'a\n' } })
+  const [{ checkout, trees }] = one.repos
+  const elsewhere = ' A map that lies elsewhere may register this repository: "context-central signpost", run from that map\'s folder, has it found from here.'
+
+  for (const cwd of [checkout, join(checkout, 'docs'), trees[1]]) {
+    assert.deepEqual(where(one, cwd), { code: 1, stdout: '', stderr: `context-central where: ${PLAIN_MAP(cwd)}${elsewhere}\n` })
+    assert.equal(doctorIn(one, cwd).stdout, `ok   node\nFIX  config: ${asOneLine(PLAIN_MAP(cwd) + elsewhere)}\n`)
+  }
+  const plain = join(one.base, 'plain')
+  assert.deepEqual(where(one, plain), { code: 1, stdout: '', stderr: `context-central where: ${PLAIN_MAP(plain)}\n` })
+  assert.equal(doctorIn(one, plain).stdout, `ok   node\nFIX  config: ${asOneLine(PLAIN_MAP(plain))}\n`)
+})
+
+test('a signpost that is passed over is named with where it leads and why, by a command, by doctor and by init --plain, which makes no second map', () => {
+  const one = made({ only: ['web'], signposts: false, files: { 'other/estate.json': { contextCentral: 1, name: 'other', repos: [{ name: 'source', path: '../source' }] } } })
+  const [{ checkout, trees }] = one.repos
+  const passedOver = [
+    [join(one.base, 'nowhere'), 'no map is there'],
+    [join(one.base, 'source'), 'no map is there'],
+    [join(one.base, 'other'), 'the map there registers no repo that leads to this repository'],
+    ['../hub/.context-central', 'it names no absolute path'],
+    ['', 'it names no absolute path'],
+  ]
+
+  for (const [value, why] of passedOver) {
+    signpost(one, checkout, value)
+    const led = `his repository's signpost leads to ${value || '""'} and was not followed: ${why}.`
+    for (const cwd of [checkout, trees[1]]) {
+      const said = `no context map found from ${cwd}. T${led} ${WRITE_ANEW}`
+      assert.deepEqual(where(one, cwd), { code: 1, stdout: '', stderr: `context-central where: ${said}\n` })
+      assert.equal(doctorIn(one, cwd).stdout, `ok   node\nFIX  config: no context map found from ${cwd}; t${led.slice(0, -1)}; ${WRITE_ANEW.replaceAll('"', '').slice(0, -1)}\n`)
+      for (const flags of [[], ['--dry-run']]) {
+        assert.deepEqual(run(['init', '--plain', ...flags], withEnv(one, cwd)), { code: 1, stdout: '', stderr: `context-central init: t${led} No second map is made here: ${WRITE_ANEW}\n` })
+      }
+    }
+  }
+  assert.equal(existsSync(join(checkout, '.context-central')), false)
+  signposted(one, one.hub)
+  assert.equal(covered(one, checkout), 'repo:web')
+})
+
+test('a signpost git cannot read is said to be unread, with the config that holds it, and init --plain makes no second map', () => {
+  const one = made({ only: ['web'], trees: false })
+  const [web] = one.repos
+  appendFileSync(configOf(one, web), '[broken\n')
+  const led = `his repository's signpost was not followed: git could not read ${configOf(one, web)}.`
+
+  assert.equal(where(one, web.checkout).stderr, `context-central where: no context map found from ${web.checkout}. T${led} "git status", run here, says why.\n`)
+  assert.equal(run(['init', '--plain'], withEnv(one, web.checkout)).stderr, `context-central init: t${led} No second map is made here: "git status", run here, says why.\n`)
+  assert.equal(signposted(one, one.hub).code, 1)
+})
+
+test('init --plain in a repo whose signpost is followed is refused with the map that covers it, in each shape a repo may have', () => {
+  const one = made()
+
+  for (const { checkout, folder } of one.repos.flatMap(placesOf)) {
+    assert.deepEqual(run(['init', '--plain'], withEnv(one, folder)), { code: 1, stdout: '', stderr: `context-central init: a map already covers this folder: ${join(one.mapDir, 'estate.json')}\n` }, folder)
+    assert.equal(existsSync(join(checkout, '.context-central')), false)
+  }
 })

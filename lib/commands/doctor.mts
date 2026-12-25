@@ -7,7 +7,7 @@ import { noteWarnings } from '../citations.mts'
 import { listed, notRunningAs, pinnedAccount, pinnedToken, reachOf, readAs, whyNotStarted } from '../connections.mts'
 import { draftsOf, waitingIn } from '../drafts.mts'
 import { PluginError } from '../errors.mts'
-import { CONFIG_FILE, loadEstate } from '../estate.mts'
+import { CONFIG_FILE, loadEstate, whyNoMap } from '../estate.mts'
 import { graphEstate } from '../graph.mts'
 import { copilotInstalls } from '../host.mts'
 import { lintEstate } from '../lint.mts'
@@ -84,7 +84,7 @@ function describe({ check, ok, fix, note }: Result) {
 function load(io: Io): { estate?: Estate; fix?: string } {
   try {
     const estate = loadEstate(io.cwd, io.env)
-    return estate ? { estate } : { fix: `no context map found from ${io.cwd}; context-central init --plain --dry-run lists what a plain map would write here, and /context-central:onboard sets a map up` }
+    return estate ? { estate } : { fix: whyNoMap(io.cwd, io.env, command => command).join('; ') }
   } catch (error) {
     if (!(error instanceof PluginError)) throw error
     return { fix: error.message }

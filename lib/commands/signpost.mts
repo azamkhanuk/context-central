@@ -44,5 +44,5 @@ function signposted(estate: Estate, repo: Repo, named: boolean, env: Env): Said 
 }
 
 function whereItLed(standing: Standing) {
-  return standing.is === 'astray' ? `; it led to ${standing.signpost.leadsTo}, and ${standing.signpost.passedOver}` : ''
+  return standing.is === 'astray' && standing.signpost.leadsTo !== null ? `; it led to ${standing.signpost.leadsTo}, and ${standing.signpost.passedOver}` : ''
 }

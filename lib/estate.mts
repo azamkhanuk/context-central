@@ -148,7 +148,7 @@ type Found = Omit<MapLocation, 'workTree' | 'outside'>
 type Around = Omit<MapLocation, 'outside'>
 
 export interface Signpost {
-  leadsTo: string
+  leadsTo: string | null
   map: Found | null
   passedOver: string | null
 }
@@ -162,6 +162,7 @@ export interface Estate extends MapLocation {
 export type Coverage = 'root' | 'inside' | 'node' | `repo:${string}`
 
 export const SIGNPOST = 'contextcentral.map'
+const NO_VALUE = '""'
 
 export function findEstate(startDir: string, env: Env): MapLocation | null {
   const start = resolve(startDir)
@@ -177,8 +178,8 @@ export function findEstate(startDir: string, env: Env): MapLocation | null {
 export function signpostOf(here: Checkout, env: Env): Signpost | null {
   const setting = settingOf(here, SIGNPOST, env)
   if (!setting) return null
-  if ('unread' in setting) return { leadsTo: setting.unread, map: null, passedOver: 'git could not read it' }
-  const leadsTo = setting.value
+  if ('unread' in setting) return { leadsTo: null, map: null, passedOver: `git could not read ${setting.unread}` }
+  const leadsTo = setting.value || NO_VALUE
   const passedOver = (why: string) => ({ leadsTo, map: null, passedOver: why })
   if (!isAbsolute(leadsTo)) return passedOver('it names no absolute path')
   const map = mapIn(leadsTo)
@@ -247,8 +248,34 @@ export function estateAt(found: MapLocation): Estate {
 
 export function requireEstate(io: Io) {
   const estate = loadEstate(io.cwd, io.env)
-  if (!estate) throw new PluginError(`no context map found from ${io.cwd}. "context-central init --plain --dry-run" lists what a plain map would write here, and /context-central:onboard sets a map up.`)
+  if (!estate) throw new PluginError(asSentences(whyNoMap(io.cwd, io.env)))
   return estate
+}
+
+const quoted = (command: string) => `"${command}"`
+
+export function whyNoMap(dir: string, env: Env, shown = quoted): string[] {
+  const opening = `no context map found from ${dir}`
+  const passedOver = signpostPassedOver(dir, env, shown)
+  if (passedOver) return [opening, ...passedOver]
+  const elsewhere = `a map that lies elsewhere may register this repository: ${shown('context-central signpost')}, run from that map's folder, has it found from here`
+  return [opening, `${shown('context-central init --plain --dry-run')} lists what a plain map would write here, and /context-central:onboard sets a map up`, ...(checkoutOf(placeOf(dir)) ? [elsewhere] : [])]
+}
+
+export function signpostPassedOver(dir: string, env: Env, shown = quoted): [what: string, whatToDo: string] | null {
+  const here = checkoutOf(placeOf(dir))
+  const signpost = here && signpostOf(here, env)
+  if (!signpost?.passedOver) return null
+  const { leadsTo, passedOver } = signpost
+  if (leadsTo === null) return [`this repository's signpost was not followed: ${passedOver}`, `${shown('git status')}, run here, says why`]
+  return [
+    `this repository's signpost leads to ${leadsTo} and was not followed: ${passedOver}`,
+    `${shown('context-central signpost')}, run from the folder of the map that registers this repository, writes it anew, and ${shown(`git config --local --unset-all ${SIGNPOST}`)}, run here, takes it away`,
+  ]
+}
+
+function asSentences([opening, ...rest]: string[]) {
+  return [opening, ...rest.map(said => said[0].toUpperCase() + said.slice(1))].map(said => `${said}.`).join(' ')
 }
 
 export function coverage(estate: Estate, dir: string): Coverage | null {
