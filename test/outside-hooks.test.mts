@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import { readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { test } from 'node:test'
-import { HUB_TEXT, NEEDS_STAND_IN, checkout, disposable, git, hook, isLinked, makeTree, mapWithReposOutside, placesOf, run, signpost, standIns, withEnv } from './helpers.mts'
+import { HUB_TEXT, NEEDS_STAND_IN, SOLO_CONFIG, checkout, disposable, git, hook, isLinked, makeTree, mapWithReposOutside, placesOf, run, signpost, standIns, withEnv } from './helpers.mts'
 import type { Env, MapWithReposOutside, Result } from './helpers.mts'
 
 const tree = disposable()
@@ -26,6 +26,17 @@ const given = ({ stdout }: Result) => {
 }
 const start = (one: MapWithReposOutside, { cwd, project = cwd, source = 'startup', env = {} }: Started) => given(fire(one, 'session-start', { cwd, source }, { CLAUDE_PROJECT_DIR: project, ...env }))
 const ask = (one: MapWithReposOutside, { cwd, project = cwd, env = {} }: Started) => fire(one, 'user-prompt-submit', { cwd, prompt: 'pick up PROJ-12' }, { CLAUDE_PROJECT_DIR: project, ...env })
+function countingGit() {
+  const folder = tree(standIns({ git: `#!/bin/sh\necho "$*" >> "$0.log"\nPATH='${process.env.PATH}' exec git "$@"\n`, 'git.log': '' }))
+  const log = join(folder, 'git.log')
+  const started = () => {
+    const asked = readFileSync(log, 'utf8').split('\n').slice(0, -1)
+    writeFileSync(log, '')
+    return asked
+  }
+  return { env: { PATH: folder }, started }
+}
+
 const hubGiven = (one: MapWithReposOutside, hub = 'CLAUDE.md') => `\n\nHub (${join(one.hub, hub)}), ${LEAD}\n${HUB}`
 const lineFor = (text: string, opening: string) => text.split('\n').find(line => line.startsWith(opening))
 const underTheHub = (one: MapWithReposOutside, path: string) => !relative(one.hub, path).startsWith('..')
@@ -102,20 +113,34 @@ test('a session that stands in the repo of another map than the one it started i
   }
 })
 
+test("in a repository with no signpost a hook starts no program for a map that a work tree in the map's folder holds as its own, and one for settings drafted there", NEEDS_STAND_IN, () => {
+  const one = made({ only: ['web', 'api'], signposts: false })
+  const [own, drafted] = one.repos.map(({ trees }) => trees[2])
+  mkdirSync(join(own, '.context-central'))
+  writeFileSync(join(own, '.context-central/estate.json'), JSON.stringify(SOLO_CONFIG))
+  run(['draft', 'estate.json'], withEnv(one, drafted))
+  const { env, started } = countingGit()
+  const asked = (cwd: string) => {
+    const text = given(ask(one, { cwd, env }))
+    return { text: text.split('\n')[0], asked: started() }
+  }
+
+  assert.deepEqual(asked(own), { text: '', asked: [] })
+  assert.deepEqual(asked(drafted), { text: 'Context for work item PROJ-12:', asked: ['ls-files --error-unmatch -- .context-central/estate.json'] })
+})
+
 test('a hook starts no program in a repository with no signpost, one for a repository with one, one more for a second folder and one more for drafted settings', NEEDS_STAND_IN, () => {
   const one = made({ only: ['web'], signposts: false })
   const [{ checkout, trees }] = one.repos
-  const counting = tree(standIns({ git: `#!/bin/sh\necho "$*" >> "$0.log"\nPATH='${process.env.PATH}' exec git "$@"\n` }))
-  const log = join(counting, 'git.log')
+  const { env, started: logged } = countingGit()
   const started = (cwd: string, project = cwd) => {
-    writeFileSync(log, '')
-    const { stdout } = ask(one, { cwd, project, env: { PATH: counting } })
-    return { answered: stdout !== '', asked: readFileSync(log, 'utf8').split('\n').slice(0, -1) }
+    const { stdout } = ask(one, { cwd, project, env })
+    return { answered: stdout !== '', asked: logged() }
   }
   const signpostRead = `config --file ${join(checkout, '.git/config')} --null --get contextcentral.map`
 
   for (const [cwd, project] of [[checkout, checkout], [trees[1], trees[1]], [trees[1], checkout], [join(checkout, 'docs'), checkout]]) assert.deepEqual(started(cwd, project), { answered: false, asked: [] }, cwd)
-  assert.deepEqual(fire(one, 'session-start', { cwd: checkout, source: 'startup' }, { PATH: counting }).stdout + readFileSync(log, 'utf8'), '')
+  assert.deepEqual(fire(one, 'session-start', { cwd: checkout, source: 'startup' }, env).stdout + logged().join(), '')
 
   signpost(one, checkout, one.mapDir)
   for (const cwd of [checkout, trees[1]]) assert.deepEqual(started(cwd), { answered: true, asked: [signpostRead] }, cwd)

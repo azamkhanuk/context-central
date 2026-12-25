@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, rmdirSync, statSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join, posix, relative, sep } from 'node:path'
 import { ConfigError, PluginError } from './errors.mts'
-import { CONFIG_FILE, INNER_DIR, validateConfig } from './estate.mts'
+import { CONFIG_FILE, DRAFT_RECORD, INNER_DIR, validateConfig } from './estate.mts'
 import { glossaryPath, glossaryRepo } from './glossary.mts'
 import { copyWhole, locked } from './lock.mts'
 import { makeFolder } from './nodes.mts'
@@ -28,7 +28,6 @@ type Drafted = { [rel: string]: string }
 
 type Verdict = 'took' | 'same' | { kept: string }
 
-const RECORD = '.drafted.json'
 const IN_THE_MAP = '.in-the-map'
 const GIT_IGNORE = '.gitignore'
 const EVERYTHING = '*\n'
@@ -245,7 +244,7 @@ function draftsIn(dir: string, tracked: ReadonlySet<string>, below = ''): string
 // The record and a folder that cannot be removed hold nothing of the map, so each is left for the next take.
 function tidy({ dir, keptOut }: Drafts, record: Drafted, from: string) {
   if (Object.keys(record).length > 0) writeRecord(dir, record)
-  else unremoved(join(dir, RECORD))
+  else unremoved(join(dir, DRAFT_RECORD))
   prune(dir, from)
   if (!keptOut || holds(dir, from) || !holdsOurIgnoreFileAlone(dir)) return
   unremoved(join(dir, GIT_IGNORE))
@@ -275,7 +274,7 @@ function ownGlossary(estate: Estate) {
 
 function readRecord(drafts: string): Drafted {
   try {
-    const held = JSON.parse(readFileSync(join(drafts, RECORD), 'utf8')) as unknown
+    const held = JSON.parse(readFileSync(join(drafts, DRAFT_RECORD), 'utf8')) as unknown
     return held && typeof held === 'object' && !Array.isArray(held) ? (held as Drafted) : {}
   } catch {
     return {}
@@ -283,7 +282,7 @@ function readRecord(drafts: string): Drafted {
 }
 
 function writeRecord(drafts: string, record: Drafted) {
-  writeFileSync(join(drafts, RECORD), `${JSON.stringify(record, null, 2)}\n`)
+  writeFileSync(join(drafts, DRAFT_RECORD), `${JSON.stringify(record, null, 2)}\n`)
 }
 
 function hashOf(path: string) {

@@ -5,7 +5,7 @@ import { connectionsOfOldMap, readConnections, unaskedOn } from './connections.m
 import { ConfigError, PluginError } from './errors.mts'
 import { inTheEstate, outsideRepoAt, registeredIn } from './registered.mts'
 import { withoutBom } from './text.mts'
-import { checkoutOf, gitTracks, holds, inMain, inTree, linkedWorkTree, placeOf, realPathOf, settingOf } from './worktree.mts'
+import { checkoutOf, gitTracks, holds, inMain, inTree, linkedWorkTree, mayHoldSetting, placeOf, realPathOf, settingOf } from './worktree.mts'
 import type { Fail } from './checks.mts'
 import type { Env, Io } from './cli.mts'
 import type { Connection, Connections } from './connections.mts'
@@ -162,15 +162,18 @@ export interface Estate extends MapLocation {
 export type Coverage = 'root' | 'inside' | 'node' | `repo:${string}`
 
 export const SIGNPOST = 'contextcentral.map'
+export const DRAFT_RECORD = '.drafted.json'
 const NO_VALUE = '""'
 
 export function findEstate(startDir: string, env: Env): MapLocation | null {
   const start = resolve(startDir)
-  const near = mapAround(start, env)
   const place = placeOf(start)
   const here = checkoutOf(place)
-  const beyond = near ? mapBeyond(near, env) : here && signpostOf(here, env)?.map
-  const found = beyond ? { ...beyond, workTree: null } : near
+  const nearest = mapAbove(start)
+  const beyond = nearest && mapBeyond(nearest, env)
+  const near = beyond ? null : mapAround(start, nearest, env)
+  const led = beyond ?? (near ? null : here && signpostOf(here, env)?.map)
+  const found = led ? { ...led, workTree: null } : near
   if (!found) return null
   return here && !standsInTheEstate(found, start, place, here) ? seenFrom(found, place, here) : { ...found, outside: null }
 }
@@ -208,11 +211,22 @@ function mapBeyond(near: Found, env: Env): Found | null {
   if (!tree?.linked || realPathOf(near.mapDir) !== join(tree.root, INNER_DIR)) return null
   const next = mapAbove(dirname(tree.root))
   const above = next && (mapBeyond(next, env) ?? next)
+  if (!above && mapOfMain(tree)) return null
   const beyond = above ?? signpostOf(tree, env)?.map
   if (!beyond) return null
   const repos = reposOf(beyond)
   const registers = repos ? registeredIn(beyond.estateRoot, repos, tree).some(({ outside }) => outside) : !above
-  return registers && gitTracks(tree.root, join(tree.root, INNER_DIR, CONFIG_FILE), env) === false ? beyond : null
+  return registers && mayHoldDrafts(tree) && gitTracks(tree.root, join(tree.root, INNER_DIR, CONFIG_FILE), env) === false ? beyond : null
+}
+
+function mapOfMain({ root }: Checkout) {
+  const tree = linkedWorkTree(root)
+  return tree && mapAbove(tree.main)
+}
+
+// A hook asks this, and git is not started for a map that such a work tree holds as its own.
+function mayHoldDrafts(tree: Checkout) {
+  return mayHoldSetting(tree, SIGNPOST) || stateOf(join(tree.root, INNER_DIR, DRAFT_RECORD)) === 'file'
 }
 
 function reposOf({ configPath }: Found) {
@@ -224,9 +238,8 @@ function reposOf({ configPath }: Found) {
   }
 }
 
-function mapAround(start: string, env: Env): Around | null {
+function mapAround(start: string, near: Found | null, env: Env): Around | null {
   const tree = linkedWorkTree(start)
-  const near = mapAbove(start)
   if (!tree) return near && { ...near, workTree: null }
   if (near && !holds(tree.root, near.configPath)) return { ...near, workTree: tree }
   if (near && !isCopy(tree, near.configPath, env)) return { ...near, workTree: null }

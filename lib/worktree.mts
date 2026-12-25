@@ -54,11 +54,15 @@ export function sameRepository(one: Checkout, other: Checkout) {
 
 // Every hook asks this, so git is started only where the repository's own config names the section.
 export function settingOf(checkout: Checkout, name: string, env: Env): Setting {
+  if (!mayHoldSetting(checkout, name)) return null
   const config = configOf(checkout)
-  if (!read(config)?.toLowerCase().includes(name.split('.')[0])) return null
   const { status, stdout } = asked(checkout.root, ['config', '--file', config, '--null', '--get', name], env)
   if (status === 0) return { value: stdout.split('\0')[0] }
   return status === NOT_SO ? null : { unread: config }
+}
+
+export function mayHoldSetting(checkout: Checkout, name: string) {
+  return read(configOf(checkout))?.toLowerCase().includes(name.split('.')[0]) ?? false
 }
 
 export function writeSetting(checkout: Checkout, name: string, value: string, env: Env) {

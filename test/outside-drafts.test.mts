@@ -161,6 +161,20 @@ test('where and the index name the work tree, what it is of and what waits in it
   assert.deepEqual(shown(bare.checkout), [`work tree: ${ofBare}`, `Work tree: ${ofBare}. ${HOW}`])
 })
 
+test("doctor in a work tree of such a repo names the drafts that wait in a work tree of the map's own repository, and a map that does not read in a work tree of the repo takes nothing from the line", () => {
+  const one = made({ only: ['web'], files: { 'hub/.gitignore': '.context-central/\n.worktrees/\n' } })
+  const [{ trees }] = one.repos
+  for (const args of [['init', '-q', '-b', 'main'], ['add', '-A'], ['commit', '-q', '-m', 'first'], ['worktree', 'add', '-q', '-b', 'work/next', join(one.base, 'hub-next')]]) git(one, one.hub, ...args)
+  const next = join(one.base, 'hub-next')
+  draft(one, next, 'concepts/limits.md')
+  writeFileSync(join(next, '.context-central/concepts/limits.md'), '# Limits\n')
+  mkdirSync(join(trees[0], '.context-central'))
+  writeFileSync(join(trees[0], '.context-central/estate.json'), '{ "contextCentral": 1, "name": ')
+  git(one, trees[0], 'add', '-f', '.context-central/estate.json')
+
+  for (const cwd of [one.hub, trees[1]]) assert.ok(lines(doctorIn(one, cwd).stdout).includes(`\nFIX  worktrees: 1 draft waits in ${next}; run context-central take there\n`), cwd)
+})
+
 test("doctor names the drafts that wait in the work trees of the repos outside, from the map's folder as from such a work tree, and not those of a repo that answers to another map", () => {
   const one = made({ only: ['web', 'api', 'bare', 'sub'], files: { 'other/.context-central/estate.json': { contextCentral: 1, name: 'other', repos: [{ name: 'api', path: '../far/api' }] } } })
   const [web, api, bare, sub] = one.repos

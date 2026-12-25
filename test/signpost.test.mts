@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import { appendFileSync, existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { test } from 'node:test'
-import { SIGNPOST, SOLO_CONFIG, checkout, disposable, git, lines, makeTree, mapWithReposOutside, placesOf, run, signpost, whereJson, withEnv } from './helpers.mts'
+import { NEEDS_STAND_IN, SIGNPOST, SOLO_CONFIG, checkout, disposable, git, lines, makeTree, mapWithReposOutside, placesOf, run, signpost, standIns, whereJson, withEnv } from './helpers.mts'
 import type { Env, MapWithReposOutside, Outside } from './helpers.mts'
 
 const tree = disposable()
@@ -54,6 +54,40 @@ test('signpost leads to a map whose folder holds a space and a letter outside AS
   assert.deepEqual([valueIn(one, web.checkout), whereJson(one, api.checkout).mapDir], [mapDir, mapDir])
 })
 
+test('a signpost to a map whose folder is a symbolic link is followed, with each repo counted from the folder that holds the link', () => {
+  const one = made({ only: ['web'], trees: false, signposts: false })
+  mkdirSync(join(one.hub, 'maps'))
+  renameSync(one.mapDir, join(one.hub, 'maps/acme'))
+  symlinkSync(join(one.hub, 'maps/acme'), one.mapDir, 'junction')
+
+  const [first, second] = [signposted(one, one.hub), signposted(one, one.hub)]
+
+  assert.deepEqual([first.code, second], [0, { code: 0, stdout: 'web: has its signpost already\n', stderr: '' }])
+  assert.equal(covered(one, one.repos[0].checkout), 'repo:web')
+  assert.equal(signpostsLine(one, one.hub), 'ok   signposts')
+})
+
+test('in a git work tree of the repository that keeps the map, signpost leads to the map of the main checkout, doctor asks there, and with no map there both say so', () => {
+  const one = made({ only: ['web'], trees: false, signposts: false })
+  const [{ checkout }] = one.repos
+  for (const args of [['init', '-q', '-b', 'main'], ['add', '-A'], ['commit', '-q', '-m', 'first'], ['worktree', 'add', '-q', '-b', 'work/next', join(one.base, 'hub-next')]]) git(one, one.hub, ...args)
+  const next = join(one.base, 'hub-next')
+  const noneThere = `note signposts: this map lies in a git work tree, and the main checkout, ${one.hub}, holds no map that reads, so no signpost can lead there yet`
+
+  assert.equal(signpostsLine(one, next), 'FIX  signposts: no map is found from web (no signpost); run context-central signpost')
+  assert.equal(signposted(one, next, 'web').code, 0)
+  assert.equal(valueIn(one, checkout), one.mapDir)
+  assert.deepEqual([one.hub, next].map(cwd => signpostsLine(one, cwd)), ['ok   signposts', 'ok   signposts'])
+
+  writeFileSync(join(one.mapDir, 'estate.json'), '{ "contextCentral": 1, "name": ')
+  assert.equal(signpostsLine(one, next), noneThere)
+  rmSync(one.mapDir, { recursive: true })
+  writeFileSync(join(one.base, 'estate.json'), JSON.stringify(SOLO_CONFIG))
+  assert.deepEqual(signposted(one, next), { code: 1, stdout: '', stderr: `context-central signpost: ${join(next, '.context-central')} lies in a git work tree, which a signpost outlives, and the main checkout, ${one.hub}, holds no such map yet; run context-central signpost there once it does\n` })
+  assert.equal(signpostsLine(one, next), noneThere)
+  assert.equal(valueIn(one, checkout), one.mapDir)
+})
+
 test('signpost writes anew one that leads to no map or to a map that does not register the repo, with where it led, and leaves one value of several', () => {
   const one = made({ only: ['web'], signposts: false, trees: false, files: { 'other/estate.json': { contextCentral: 1, name: 'other', repos: [] } } })
   const [web] = one.repos
@@ -82,17 +116,18 @@ test('signpost leaves alone a repo whose signpost leads to another map that regi
   assert.equal(whereJson(one, web.checkout).mapDir, one.mapDir)
 })
 
-test('signpost writes nothing for a repo another map answers for first, one that finds this map by walking up, one with no folder and one in no git repository, and exits 1 only where such a repo was named and does not find this map', () => {
-  const repos = [{ name: 'own', path: '../own' }, { name: 'gone', path: '../gone' }, { name: 'plain', path: '../plain' }, { name: 'inside', path: 'inside' }]
-  const one = made({ only: [], config: { repos }, files: { 'own/estate.json': { contextCentral: 1, name: 'own', repos: [] }, 'plain/a.txt': 'a\n', 'hub/inside/a.txt': 'a\n' } })
+test('signpost writes nothing for a repo another map answers for first, one that finds this map by walking up, one with no folder, one in no git repository and one whose git folder is gone, and exits 1 only where such a repo was named and does not find this map', () => {
+  const repos = [{ name: 'own', path: '../own' }, { name: 'gone', path: '../gone' }, { name: 'plain', path: '../plain' }, { name: 'lost', path: '../lost' }, { name: 'inside', path: 'inside' }]
+  const one = made({ only: [], config: { repos }, files: { 'own/estate.json': { contextCentral: 1, name: 'own', repos: [] }, 'plain/a.txt': 'a\n', 'lost/.git': 'gitdir: ../nowhere\n', 'hub/inside/a.txt': 'a\n' } })
   const said = {
-    own: `own: nothing written, since another map answers from its folder first: ${join(one.base, 'own')}\n`,
+    own: `own: nothing written, since another map is found from its folder first: ${join(one.base, 'own')}\n`,
     gone: `gone: nothing written, since no folder is at ${join(one.base, 'gone')}\n`,
     plain: `plain: nothing written, since ${join(one.base, 'plain')} is in no git checkout, whose config would hold it\n`,
+    lost: `lost: nothing written, since ${join(one.base, 'lost')} is in no git checkout, whose config would hold it\n`,
     inside: 'inside: finds this map without one\n',
   }
 
-  assert.deepEqual(signposted(one, one.hub), { code: 0, stdout: said.own + said.gone + said.plain, stderr: '' })
+  assert.deepEqual(signposted(one, one.hub), { code: 0, stdout: said.own + said.gone + said.plain + said.lost, stderr: '' })
   for (const [name, line] of Object.entries(said)) assert.deepEqual(signposted(one, one.hub, name), { code: name === 'inside' ? 0 : 1, stdout: line, stderr: '' }, name)
   assert.deepEqual(signposted(one, one.hub, 'inside', 'gone', 'gone'), { code: 1, stdout: said.inside + said.gone, stderr: '' })
 })
@@ -103,7 +138,7 @@ test('a map of its own answers first in a repo that has a signpost to that map o
   const own = join(web.checkout, '.context-central')
   mkdirSync(own)
   writeFileSync(join(own, 'estate.json'), JSON.stringify({ ...SOLO_CONFIG, name: 'own' }))
-  const refused = { code: 1, stdout: `web: nothing written, since another map answers from its folder first: ${own}\n`, stderr: '' }
+  const refused = { code: 1, stdout: `web: nothing written, since another map is found from its folder first: ${own}\n`, stderr: '' }
 
   assert.deepEqual(signposted(one, one.hub, 'web'), refused)
   signpost(one, web.checkout, own)
@@ -231,15 +266,40 @@ test('doctor says as a note, and as no fix, that a repo outside answers to anoth
   const notes = `web answers to another map, ${join(one.base, 'other')}; api answers to another map, ${join(api.checkout, '.context-central')}; plain is in no git checkout, so no map is found from its folder`
   assert.equal(signpostsLine(one, one.hub), `note signposts: ${notes}`)
   assert.match(run(['doctor'], withEnv(one, one.hub)).stdout, /^FIX {2}repos: no folder at \.\.\/gone; /m)
+  writeFileSync(join(one.base, 'other/estate.json'), '{ "contextCentral": 1, "name": ')
+  assert.equal(signpostsLine(one, one.hub), `note signposts: ${notes}`)
   git(one, web.checkout, 'config', '--local', '--unset-all', SIGNPOST)
   assert.equal(signpostsLine(one, one.hub), 'FIX  signposts: no map is found from web (no signpost); run context-central signpost')
+})
+
+test('doctor says as a note that a repo is given nothing where the map that is found from it does not cover it, by the signpost of its repository or by a map above it', () => {
+  const other = { contextCentral: 1, name: 'other', repos: [{ name: 'docs', path: '../mono/docs' }] }
+  const one = made({ only: ['app', 'sub'], trees: false, files: { 'other/estate.json': other, 'super/estate.json': { contextCentral: 1, name: 'above' } } })
+  const [app] = one.repos
+  signpost(one, app.checkout, join(one.base, 'other'))
+
+  assert.deepEqual([app.folder, one.repos[1].folder].map(cwd => covered(one, cwd)), [null, null])
+  assert.equal(signpostsLine(one, one.hub), `note signposts: app is given nothing, since the signpost of its repository leads to another map, ${join(one.base, 'other')}, which does not cover it; context-central signpost app moves it here; sub is given nothing, since another map, ${join(one.base, 'super')}, is found from its folder first and does not cover it`)
+  assert.equal(signposted(one, one.hub, 'app').code, 0)
+  assert.equal(covered(one, app.folder), 'repo:app')
+})
+
+test('a git that does not answer leaves the signpost unread, and the line says so', NEEDS_STAND_IN, () => {
+  const one = made({ only: ['web'], trees: false })
+  const [web] = one.repos
+  const silent = tree(standIns({ git: '#!/bin/sh\nexec sleep 30\n' }))
+
+  const { code, stderr } = where(one, web.checkout, { PATH: `${silent}:${process.env.PATH}` })
+
+  assert.equal(code, 1)
+  assert.match(stderr, new RegExp(`was not followed: git could not read .*\\. "git status", run here, says why\\.\\n$`))
 })
 
 test('doctor says a signpost git cannot read is one, and checks none where git is not on the PATH', () => {
   const one = made({ only: ['web'], trees: false })
   appendFileSync(configOf(one, one.repos[0]), '[broken\n')
 
-  assert.equal(signpostsLine(one, one.hub), `FIX  signposts: no map is found from web (its signpost was not followed: git could not read ${configOf(one, one.repos[0])}); run context-central signpost`)
+  assert.equal(signpostsLine(one, one.hub), `FIX  signposts: no map is found from web, since git could not read ${configOf(one, one.repos[0])}; run git status in that repo, which says why`)
   assert.equal(signpostsLine(one, one.hub, { PATH: '' }), 'note signposts: git is not on the PATH, so this was not checked')
 })
 

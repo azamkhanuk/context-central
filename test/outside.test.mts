@@ -121,7 +121,7 @@ test('where two checkouts of one repository are registered, each is its own repo
   const [web] = one.repos
 
   assert.deepEqual([web.checkout, web.trees[1], web.trees[2]].map(cwd => covered(one, cwd)), ['repo:web', 'repo:next', 'repo:web'])
-  assert.deepEqual(whereJson(one, web.trees[2]).workTree, { root: web.trees[2], main: web.checkout })
+  assert.deepEqual([web.trees[2], web.trees[1]].map(cwd => whereJson(one, cwd).workTree), [web.trees[2], web.trees[1]].map(root => ({ root, main: web.checkout })))
   const rootsFrom = (cwd: string) => (JSON.parse(run(['standards', '--json'], withEnv(one, cwd)).stdout) as { root: string }[]).map(({ root }) => root)
   for (const cwd of [web.checkout, web.trees[1]]) assert.deepEqual(rootsFrom(cwd), [web.trees[1], web.checkout], cwd)
   assert.deepEqual(rootsFrom(web.trees[2]), [join(one.hub, '../web-limit'), web.trees[2]])
@@ -161,6 +161,23 @@ test('a repo registered in the estate root and again as a work tree outside it i
   writeFileSync(join(one.base, 'estate.json'), JSON.stringify({ contextCentral: 1, name: 'acme', repos: [{ name: 'next', path: next }, { name: 'web' }] }))
 
   assert.equal((JSON.parse(run(['where', '--json'], { cwd: next, env: one.env }).stdout) as Where).covered, 'repo:web')
+})
+
+test("a map inside the folder of the repo it registers keeps its own folder, and the rest of the checkout is the repo", () => {
+  const one = checkout({ '.gitignore': '.context-central/\n', 'hub/.context-central/estate.json': { contextCentral: 1, name: 'acme', repos: [{ name: 'mono', path: '..' }] }, 'hub/notes/a.md': '# A\n', 'src/app.js': 'export {}\n' }, 'mono')
+  tree(one.base)
+  git(one, one.main, 'config', '--local', SIGNPOST, join(one.main, 'hub/.context-central'))
+  const seen = (cwd: string) => (JSON.parse(run(['where', '--json'], { cwd: join(one.main, cwd), env: one.env }).stdout) as Where).covered
+
+  assert.deepEqual(['src', 'hub/notes', 'hub'].map(seen), ['repo:mono', 'inside', 'root'])
+})
+
+test('a checkout inside the folder of an inner map is not a repo of its own there, while one whose work tree is registered outside that folder is', () => {
+  const one = made({ only: [], config: { repos: [{ name: 'part', path: 'part' }, { name: 'next', path: '../next' }] }, files: { 'hub/part/a.txt': 'a\n', 'hub/whole/a.txt': 'a\n' } })
+  for (const name of ['part', 'whole']) for (const args of [['init', '-q', '-b', 'main'], ['add', '-A'], ['commit', '-q', '-m', 'first']]) git(one, join(one.hub, name), ...args)
+  git(one, join(one.hub, 'whole'), 'worktree', 'add', '-q', '-b', 'next', join(one.base, 'next'))
+
+  assert.deepEqual(['part', 'whole'].map(name => covered(one, join(one.hub, name))), ['inside', 'repo:next'])
 })
 
 test('a signpost that leads to no folder, to a folder with no map, or that is empty or a relative path is passed over', () => {
@@ -281,6 +298,31 @@ test('settings that git does not track in a work tree of a repo outside are a dr
   assert.equal(whereJson(one, nested).mapDir, one.mapDir)
   withSettingsIn(one, web.checkout)
   assert.equal(whereJson(one, web.checkout).mapDir, join(web.checkout, '.context-central'))
+})
+
+for (const signposts of [true, false]) {
+  test(`settings drafted in a work tree leave it on the map it was on where the repo keeps a map of its own and has ${signposts ? 'a' : 'no'} signpost, in the map's folder as beside it`, () => {
+    const one = made({ only: ['web'], signposts })
+    const [{ checkout, trees }] = one.repos
+    mkdirSync(join(checkout, '.context-central'))
+    writeFileSync(join(checkout, '.context-central/estate.json'), JSON.stringify(SOLO_CONFIG))
+
+    for (const [cwd, mapDir] of [[trees[2], one.mapDir], [trees[1], join(checkout, '.context-central')]]) {
+      assert.equal(whereJson(one, cwd).mapDir, mapDir, cwd)
+      const draft = run(['draft', 'estate.json'], withEnv(one, cwd)).stdout.trim()
+      assert.equal(draft, join(cwd, '.context-central/estate.json'))
+      assert.equal(readFileSync(draft, 'utf8'), readFileSync(join(mapDir, 'estate.json'), 'utf8'))
+      assert.equal(whereJson(one, cwd).mapDir, mapDir, cwd)
+    }
+  })
+}
+
+test("a map of the root layout at the top of a work tree in the map's folder is that work tree's own, whether git tracks it or not", () => {
+  const one = made({ only: ['web'] })
+  const inHub = one.repos[0].trees[2]
+  writeFileSync(join(inHub, 'estate.json'), JSON.stringify(SOLO_CONFIG))
+
+  assert.equal(whereJson(one, inHub).mapDir, inHub)
 })
 
 test("settings that git tracks in a work tree of such a repo, or that no git can be asked about, are that work tree's own map", () => {

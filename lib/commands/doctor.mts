@@ -16,7 +16,7 @@ import { folderAt, hubPath, inFlight, listWorkItems } from '../nodes.mts'
 import { presetNamed } from '../presets.mts'
 import { readingTemplateOf } from '../research.mts'
 import { unproven } from '../proof.mts'
-import { reposOutside, standingOf } from '../signpost.mts'
+import { estateThatStays, reposOutside, standingOf } from '../signpost.mts'
 import { PLUGIN, PLUGIN_ID, evidenceIgnoreRule } from '../templates.mts'
 import { plural } from '../text.mts'
 import { checkoutOf, gitIgnores, holds, linkedTreesOf, linkedWorkTree, mainCheckoutOf, placeOf, realPathOf, workTreesOf } from '../worktree.mts'
@@ -136,24 +136,38 @@ function plainRemote(remote: unknown) {
   return typeof remote === 'string' && PLAIN_REMOTES.some(form => form.test(remote)) ? remote : null
 }
 
-function signposts(estate: Estate, io: Io) {
+function signposts(given: Estate, io: Io) {
+  if (reposOutside(given).length === 0) return null
+  const estate = readable(() => estateThatStays(given, io.env))
+  if (!estate) return { note: `this map lies in a git work tree, and the main checkout, ${linkedWorkTree(given.mapDir)?.main}, holds no map that reads, so no signpost can lead there yet` }
   const found = reposOutside(estate).map(repo => ({ name: repo.name, standing: standingOf(estate, repo, io.env) }))
   const without = found.flatMap(({ name, standing }) => whyNotFound(standing).map(why => `${name} (${why})`))
-  if (without.length > 0) return `no map is found from ${without.join(', ')}; run context-central signpost`
-  const notes = found.flatMap(({ name, standing }) => whatAnswers(standing).map(what => `${name} ${what}`))
+  const fixes = [
+    ...(without.length > 0 ? [`no map is found from ${without.join(', ')}; run context-central signpost`] : []),
+    ...found.flatMap(({ name, standing }) => whyUnread(standing).map(why => `no map is found from ${name}, since ${why}; run git status in that repo, which says why`)),
+  ]
+  if (fixes.length > 0) return fixes.join('; ')
+  const notes = found.flatMap(({ name, standing }) => whatAnswers(name, standing).map(what => `${name} ${what}`))
   return notes.length > 0 ? { note: notes.join('; ') } : null
 }
 
 function whyNotFound(standing: Standing) {
   if (standing.is === 'none') return ['no signpost']
-  if (standing.is !== 'astray') return []
-  const { leadsTo, passedOver } = standing.signpost
-  return [leadsTo === null ? `its signpost was not followed: ${passedOver}` : `its signpost leads to ${leadsTo}: ${passedOver}`]
+  if (standing.is !== 'astray' || standing.signpost.leadsTo === null) return []
+  return [`its signpost leads to ${standing.signpost.leadsTo}: ${standing.signpost.passedOver}`]
 }
 
-function whatAnswers(standing: Standing) {
-  if (standing.is === 'elsewhere') return [`answers to another map, ${standing.map}`]
-  return standing.is === 'no repository' ? ['is in no git checkout, so no map is found from its folder'] : []
+function whyUnread(standing: Standing) {
+  return standing.is === 'astray' && standing.signpost.leadsTo === null ? [standing.signpost.passedOver] : []
+}
+
+function whatAnswers(name: string, standing: Standing) {
+  if (standing.is === 'no repository') return ['is in no git checkout, so no map is found from its folder']
+  if (standing.is !== 'elsewhere') return []
+  const { map, bySignpost, covers } = standing
+  if (covers) return [`answers to another map, ${map}`]
+  if (!bySignpost) return [`is given nothing, since another map, ${map}, is found from its folder first and does not cover it`]
+  return [`is given nothing, since the signpost of its repository leads to another map, ${map}, which does not cover it; context-central signpost ${name} moves it here`]
 }
 
 function git(estate: Estate, io: Io) {
@@ -225,12 +239,18 @@ function treesOutside(estate: Estate) {
 }
 
 function draftsWaitingOutside(estate: Estate, root: string, env: Env) {
-  try {
+  return readable(() => {
     const there = loadEstate(root, env)
-    return there?.workTree && there.outside && realPathOf(there.configPath) === realPathOf(estate.configPath) ? draftsWaiting(there, there.workTree, env) : 0
+    return there?.workTree && there.outside && realPathOf(there.configPath) === realPathOf(estate.configPath) ? draftsWaiting(there, there.workTree, env) : null
+  }) ?? 0
+}
+
+function readable<T>(read: () => T): T | null {
+  try {
+    return read()
   } catch (error) {
     if (!(error instanceof PluginError)) throw error
-    return 0
+    return null
   }
 }
 
