@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto'
-import { copyFileSync, readFileSync, readdirSync, rmSync, rmdirSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, rmdirSync, statSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join, posix, relative, sep } from 'node:path'
 import { ConfigError, PluginError } from './errors.mts'
-import { CONFIG_FILE, validateConfig } from './estate.mts'
+import { CONFIG_FILE, INNER_DIR, validateConfig } from './estate.mts'
 import { glossaryPath, glossaryRepo } from './glossary.mts'
 import { copyWhole, locked } from './lock.mts'
 import { makeFolder } from './nodes.mts'
@@ -21,6 +21,7 @@ export interface Taken {
 export interface Drafts {
   dir: string
   tracked: ReadonlySet<string>
+  keptOut: boolean
 }
 
 type Drafted = { [rel: string]: string }
@@ -29,13 +30,21 @@ type Verdict = 'took' | 'same' | { kept: string }
 
 const RECORD = '.drafted.json'
 const IN_THE_MAP = '.in-the-map'
+const GIT_IGNORE = '.gitignore'
+const EVERYTHING = '*\n'
 const NONE_TRACKED: ReadonlySet<string> = new Set()
 
 // Git and the disk may spell one name in two forms of Unicode, so a tracked name is matched in one.
 const composed = (name: string) => name.normalize('NFC')
 
-export function draftsDir({ layout, mapDir, workTree }: Estate, tree: WorkTree | null = workTree) {
+export function draftsDir(estate: Estate, tree: WorkTree | null = estate.workTree) {
+  const { layout, mapDir } = estate
+  if (tree && isOutside(estate, tree)) return join(tree.root, INNER_DIR)
   return tree && layout === 'inner' && mapDir !== tree.main && holds(tree.main, mapDir) ? join(tree.root, relative(tree.main, mapDir)) : null
+}
+
+function isOutside({ outside, workTree }: Estate, tree: WorkTree) {
+  return outside !== null && tree === workTree
 }
 
 export function draftsOf(estate: Estate, env: Env, tree: WorkTree | null = estate.workTree): Drafts | null {
@@ -43,7 +52,7 @@ export function draftsOf(estate: Estate, env: Env, tree: WorkTree | null = estat
   if (!dir || !tree) return null
   const tracked = trackedIn(tree, dir, env)
   if (!tracked) throw new PluginError(`git gave no answer in ${tree.root}, so a draft there cannot be told from a file git tracks; run git status there to see why`)
-  return { dir, tracked }
+  return { dir, tracked, keptOut: isOutside(estate, tree) }
 }
 
 export function inMap(estate: Estate, dir: string | null, given: string) {
@@ -67,8 +76,9 @@ export function drafted(estate: Estate, drafts: Drafts | null, rel: string, from
   if (drafts.tracked.has(composed(rel))) return draft
   const record = readRecord(drafts.dir)
   const unedited = untouched(draft, record[rel])
+  if (!isFile(ours) && unedited) forget(drafts, record, rel, from)
+  if (drafts.keptOut) keepOutOfGit(drafts.dir, rel)
   if (!isFile(ours)) {
-    if (unedited) forget(drafts.dir, record, rel, from)
     makeFolder(drafts.dir, posix.dirname(rel))
     return draft
   }
@@ -81,7 +91,8 @@ export function waitingIn(estate: Estate, dir: string, tracked: ReadonlySet<stri
   return draftsIn(dir, tracked).filter(rel => !sameAsOurs(estate, dir, rel) && !untouched(join(dir, rel), record[rel]))
 }
 
-export function take(estate: Estate, { dir, tracked }: Drafts, over: string[], from: string): Taken {
+export function take(estate: Estate, drafts: Drafts, over: string[], from: string): Taken {
+  const { dir, tracked } = drafts
   const waiting = draftsIn(dir, tracked)
   const unmet = over.find(rel => !waiting.includes(rel))
   if (unmet) throw new PluginError(`no draft of ${unmet} waits here`)
@@ -100,7 +111,7 @@ export function take(estate: Estate, { dir, tracked }: Drafts, over: string[], f
       if (refused) taken.kept.push({ rel, why: `it is in the map, and its draft could not be removed (${refused}); remove it by hand` })
       else if (verdict === 'took') taken.took.push(rel)
     }
-    tidy(dir, Object.fromEntries(Object.entries(record).filter(([rel]) => isFile(join(dir, rel)))), from)
+    tidy(drafts, Object.fromEntries(Object.entries(record).filter(([rel]) => isFile(join(dir, rel)))), from)
     return taken
   })
 }
@@ -132,16 +143,28 @@ function copyIn(dir: string, record: Drafted, rel: string, ours: string) {
     makeFolder(dir, posix.dirname(rel))
     copyFileSync(ours, join(dir, rel))
   } catch (error) {
-    const { code } = error as NodeJS.ErrnoException
-    if (!code) throw error
-    throw new PluginError(`${rel} could not be drafted (${code})`)
+    throw notDrafted(rel, error)
   }
   writeRecord(dir, { ...record, [rel]: hashOf(ours) })
 }
 
-function forget(dir: string, record: Drafted, rel: string, from: string) {
-  rmSync(join(dir, rel))
-  tidy(dir, Object.fromEntries(Object.entries(record).filter(([held]) => held !== rel)), from)
+function keepOutOfGit(dir: string, rel: string) {
+  try {
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, GIT_IGNORE), EVERYTHING, { flag: 'wx' })
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw notDrafted(rel, error)
+  }
+}
+
+function notDrafted(rel: string, error: unknown) {
+  const { code } = error as NodeJS.ErrnoException
+  return code ? new PluginError(`${rel} could not be drafted (${code})`) : error
+}
+
+function forget(drafts: Drafts, record: Drafted, rel: string, from: string) {
+  rmSync(join(drafts.dir, rel))
+  tidy(drafts, Object.fromEntries(Object.entries(record).filter(([held]) => held !== rel)), from)
 }
 
 function settle(estate: Estate, drafts: string, rel: string, base: string | undefined, forced: boolean): Verdict {
@@ -220,10 +243,18 @@ function draftsIn(dir: string, tracked: ReadonlySet<string>, below = ''): string
 }
 
 // The record and a folder that cannot be removed hold nothing of the map, so each is left for the next take.
-function tidy(drafts: string, record: Drafted, from: string) {
-  if (Object.keys(record).length > 0) writeRecord(drafts, record)
-  else unremoved(join(drafts, RECORD))
-  prune(drafts, from)
+function tidy({ dir, keptOut }: Drafts, record: Drafted, from: string) {
+  if (Object.keys(record).length > 0) writeRecord(dir, record)
+  else unremoved(join(dir, RECORD))
+  prune(dir, from)
+  if (!keptOut || holds(dir, from) || !holdsOurIgnoreFileAlone(dir)) return
+  unremoved(join(dir, GIT_IGNORE))
+  unremoved(dir, rmdirSync)
+}
+
+function holdsOurIgnoreFileAlone(dir: string) {
+  const ignoreFile = join(dir, GIT_IGNORE)
+  return isFile(ignoreFile) && readdirSync(dir).length === 1 && readFileSync(ignoreFile, 'utf8') === EVERYTHING
 }
 
 function prune(dir: string, from: string) {

@@ -62,6 +62,10 @@ export function together(runs: { args: string[], options?: RunOptions }[]): Prom
   return Promise.all(runs.map(({ args, options = {} }) => started(args, options)).map(ended))
 }
 
+export async function fewAtATime(runs: { args: string[], options?: RunOptions }[], few = 6): Promise<Result[]> {
+  return runs.length === 0 ? [] : [...(await together(runs.slice(0, few))), ...(await fewAtATime(runs.slice(few), few))]
+}
+
 export function closedReader(args: string[], options: RunOptions = {}): Promise<Result> {
   const child = started(args, options)
   child.stdout.destroy()
@@ -280,6 +284,17 @@ export function mapWithReposOutside({ layout = 'inner', only = undefined, signpo
   })
   return { ...made, hub, mapDir, repos }
 }
+
+export type Where = { mapDir: string, covered: string | null, workTree: { root: string, main: string } | null, drafts: string | null }
+export const SIGNPOST = 'contextcentral.map'
+export const withEnv = (one: MapWithReposOutside, cwd: string, env: Env = {}) => ({ cwd, env: { ...one.env, ...env } })
+export const whereJson = (one: MapWithReposOutside, cwd: string, env: Env = {}) => JSON.parse(run(['where', '--json'], withEnv(one, cwd, env)).stdout) as Where
+export const signpost = (one: MapWithReposOutside, dir: string, value: string) => git(one, dir, 'config', '--local', SIGNPOST, value)
+export const lines = (...said: string[]) => said.map(line => `${line}\n`).join('')
+
+export const placesOf = (repo: Outside) => [repo.checkout, ...repo.trees].map(checkout => ({ repo, checkout, folder: checkout + repo.folder.slice(repo.checkout.length) }))
+export const belowIt = ({ repo, folder }: { repo: Outside, folder: string }) => join(folder, repo.name === 'app' ? 'src' : 'docs')
+export const isLinked = (repo: Outside, checkout: string) => repo.name === 'bare' || checkout !== repo.checkout
 
 export const ACME_SHOT = 'work/PROJ-12/evidence/2026-01-14-limit-reached.png'
 export const INDEX_CLOSING_LINE = "A work item's state file records where it stands and what is next. context-central resolve <item> lists the notes behind it. Evidence that is not text sits in the item's evidence/ folder, named in a note."

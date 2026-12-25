@@ -1,13 +1,13 @@
 import { spawnSync } from 'node:child_process'
 import { readFileSync, realpathSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join, sep } from 'node:path'
+import { join, resolve, sep } from 'node:path'
 import { parseArgs } from 'node:util'
 import { noteWarnings } from '../citations.mts'
 import { listed, notRunningAs, pinnedAccount, pinnedToken, reachOf, readAs, whyNotStarted } from '../connections.mts'
 import { draftsOf, waitingIn } from '../drafts.mts'
 import { PluginError } from '../errors.mts'
-import { CONFIG_FILE, loadEstate, whyNoMap } from '../estate.mts'
+import { CONFIG_FILE, INNER_DIR, loadEstate, whyNoMap } from '../estate.mts'
 import { graphEstate } from '../graph.mts'
 import { copilotInstalls } from '../host.mts'
 import { lintEstate } from '../lint.mts'
@@ -16,9 +16,10 @@ import { folderAt, hubPath, inFlight, listWorkItems } from '../nodes.mts'
 import { presetNamed } from '../presets.mts'
 import { readingTemplateOf } from '../research.mts'
 import { unproven } from '../proof.mts'
+import { reposOutside } from '../signpost.mts'
 import { PLUGIN, PLUGIN_ID, evidenceIgnoreRule } from '../templates.mts'
 import { plural } from '../text.mts'
-import { gitIgnores, linkedWorkTree, mainCheckoutOf, workTreesOf } from '../worktree.mts'
+import { checkoutOf, gitIgnores, linkedTreesOf, linkedWorkTree, mainCheckoutOf, placeOf, realPathOf, workTreesOf } from '../worktree.mts'
 import type { Env, Io } from '../cli.mts'
 import type { Connection } from '../connections.mts'
 import type { Estate, Repo } from '../estate.mts'
@@ -186,14 +187,30 @@ function keptOutYetNotIgnored(files: string[], ignoredByGit: Set<string>, matche
 }
 
 function worktrees(estate: Estate, io: Io) {
-  const own = estate.workTree ? null : linkedWorkTree(estate.mapDir)
+  const tree = estate.outside ? null : estate.workTree
+  const own = tree ? null : linkedWorkTree(estate.mapDir)
   if (own && gitIgnores(own.root, estate.configPath, io.env)) return `the map sits in a work tree, ${own.root}, and git ignores it there, so it goes when the work tree is removed; set the map up in the main checkout, ${own.main}`
-  const main = estate.workTree?.main ?? mainCheckoutOf(estate.mapDir)
-  if (own || !main) return null
-  const roots = [...new Set([...workTreesOf(main), ...(estate.workTree ? [estate.workTree.root] : [])])].sort()
-  const waiting = roots.map(root => ({ root, count: draftsWaiting(estate, { root, main }, io.env) })).filter(({ count }) => count > 0)
+  const main = own ? null : (tree?.main ?? mainCheckoutOf(estate.mapDir))
+  const ofTheMap = main ? [...new Set([...workTreesOf(main), ...(tree ? [tree.root] : [])])].map(root => ({ root, count: draftsWaiting(estate, { root, main }, io.env) })) : []
+  const ofReposOutside = treesOutside(estate).map(root => ({ root, count: draftsWaitingOutside(estate, root, io.env) }))
+  const waiting = [...ofTheMap, ...ofReposOutside].filter(({ count }) => count > 0).sort((a, b) => (a.root < b.root ? -1 : 1))
   if (waiting.length === 0) return null
   return `${waiting.map(({ root, count }) => `${count} ${count === 1 ? 'draft waits' : 'drafts wait'} in ${root}`).join('; ')}; run context-central take there`
+}
+
+function treesOutside(estate: Estate) {
+  const repositories = reposOutside(estate).flatMap(repo => checkoutOf(placeOf(resolve(estate.estateRoot, repo.path)))?.git ?? [])
+  return [...new Set(repositories.flatMap(linkedTreesOf))].filter(root => folderAt(join(root, INNER_DIR)))
+}
+
+function draftsWaitingOutside(estate: Estate, root: string, env: Env) {
+  try {
+    const there = loadEstate(root, env)
+    return there?.workTree && there.outside && realPathOf(there.configPath) === realPathOf(estate.configPath) ? draftsWaiting(there, there.workTree, env) : 0
+  } catch (error) {
+    if (!(error instanceof PluginError)) throw error
+    return 0
+  }
 }
 
 function draftsWaiting(estate: Estate, tree: WorkTree, env: Env) {

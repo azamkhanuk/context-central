@@ -2,6 +2,7 @@ import { parseArgs } from 'node:util'
 import { draftsDir } from '../drafts.mts'
 import { coverage, requireEstate } from '../estate.mts'
 import { glossaryPath, glossaryRepo } from '../glossary.mts'
+import { whatItIsOf } from '../worktree.mts'
 import type { Io } from '../cli.mts'
 
 export const summary = 'Show which map covers this folder, and whether the hooks answer here'
@@ -25,6 +26,6 @@ export function run(args: string[], io: Io) {
   io.out(`estate root: ${where.estateRoot}`)
   io.out(`glossary: ${where.glossary}${where.glossaryRepo ? `, inside repo ${where.glossaryRepo}` : ''}`)
   io.out(where.covered ? `here: ${where.covered}` : 'here: not covered, so the hooks stay silent')
-  if (where.workTree) io.out(`work tree: ${where.workTree.root}, of the checkout at ${where.workTree.main}`)
+  if (where.workTree) io.out(`work tree: ${where.workTree.root}, of ${whatItIsOf(where.workTree)}`)
   if (where.drafts) io.out(`drafts: ${where.drafts}`)
 }

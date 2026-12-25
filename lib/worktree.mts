@@ -121,6 +121,19 @@ export function workTreesOf(main: string) {
     .sort()
 }
 
+export function linkedTreesOf(git: string) {
+  const admins = join(git, 'worktrees')
+  return namesIn(admins).flatMap(name => {
+    const ownGit = read(join(admins, name, 'gitdir'))
+    const tree = ownGit && checkoutOf(dirname(resolve(admins, name, ownGit)))
+    return tree && tree.linked && idOf(tree.git) === idOf(git) ? [tree.root] : []
+  })
+}
+
+export function whatItIsOf({ main }: WorkTree) {
+  return `the ${entryAt(join(main, GIT)) ? 'checkout' : 'repository'} at ${main}`
+}
+
 export function gitTracks(dir: string, path: string, env: Env) {
   const { status } = asked(dir, ['ls-files', '--error-unmatch', '--', asGitTakesIt(dir, path)], env)
   return status === 0 ? true : status === NOT_SO ? false : null
