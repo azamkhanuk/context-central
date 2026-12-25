@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { test } from 'node:test'
 import { HUB_TEXT, NEEDS_STAND_IN, SOLO_CONFIG, checkout, disposable, git, hook, isLinked, makeTree, mapWithReposOutside, placesOf, run, signpost, standIns, withEnv } from './helpers.mts'
@@ -72,6 +72,24 @@ test('on Claude Code a session is given the hub by the folder it started in, and
   const standingInTheRepo = start(one, { cwd: web.checkout, project: one.hub })
   assert.equal(standingInTheRepo, start(one, { cwd: one.hub }))
   assert.equal(standingInTheRepo.includes(LEAD), false)
+})
+
+test('on Claude Code a hook that is told no working folder answers from the project folder, a repo outside the estate root', () => {
+  const one = made({ only: ['web'], trees: false })
+
+  const text = given(hook('session-start', { session_id: 's1', source: 'startup' }, { env: { CONTEXT_CENTRAL_STATE_DIR: tree(makeTree({})), ...one.env, CLAUDE_PROJECT_DIR: one.repos[0].checkout } }))
+
+  assert.equal(lineFor(text, 'Repo '), `Repo web: ${join(one.mapDir, 'repos/web.md')}`)
+})
+
+test("both hooks answer a session that stands in such a repo and whose project folder is a link to the map's folder", () => {
+  const one = made({ only: ['web'], trees: false })
+  const link = join(one.base, 'linked')
+  symlinkSync(one.hub, link, 'junction')
+  const session = { cwd: one.repos[0].checkout, project: link }
+
+  assert.match(start(one, session), /^Context map "acme": /)
+  assert.match(given(ask(one, session)), /^Context for work item PROJ-12:/)
 })
 
 test('a hub in the .claude folder counts from the folder above it, one in a folder of its own from that folder, and a hub with no text is not given', () => {

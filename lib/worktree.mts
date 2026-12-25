@@ -19,6 +19,7 @@ export type Setting = { value: string } | { unread: string } | null
 
 const GIT = '.git'
 const GITDIR = /^gitdir:\s*(.+?)\s*$/m
+const BARE = /^\s*bare\s*=\s*true\s*$/im
 const LISTED_ROOT = /^worktree (.+)$/gm
 const LISTED_BARE = /^bare$/m
 const GIT_TIMEOUT_MS = 5000
@@ -49,7 +50,6 @@ export function checkoutOf(dir: string): Checkout | null {
 
 // Null where no checkout is the main one, in a bare repository, and where git keeps no word of the place of the main one and answers with its own folder.
 export function mainOf(here: Checkout, env: Env): string | null {
-  if (!here.linked) return here.root
   const [bare, top] = asked(here.git, ['--git-dir', here.git, 'rev-parse', '--is-bare-repository', '--show-toplevel'], env).stdout?.split('\n') ?? []
   if (bare !== 'false') return null
   return linkedWorkTree(here.root)?.main ?? (realPathOf(top) === realPathOf(here.git) ? null : resolve(top))
@@ -138,12 +138,14 @@ export function linkedTreesOf(git: string) {
   return namesIn(admins).flatMap(name => {
     const ownGit = read(join(admins, name, 'gitdir'))
     const tree = ownGit && checkoutOf(dirname(resolve(admins, name, ownGit)))
-    return tree && tree.linked && idOf(tree.git) === idOf(git) ? [tree.root] : []
+    return tree ? [tree.root] : []
   })
 }
 
 export function whatItIsOf({ main }: WorkTree) {
-  return `the ${entryAt(join(main, GIT)) ? 'checkout' : 'repository'} at ${main}`
+  const here = entryAt(join(main, GIT)) ? checkoutOf(main) : null
+  const isACheckout = here !== null && (here.linked || !BARE.test(read(configOf(here)) ?? ''))
+  return `the ${isACheckout ? 'checkout' : 'repository'} at ${main}`
 }
 
 export function gitTracks(dir: string, path: string, env: Env) {

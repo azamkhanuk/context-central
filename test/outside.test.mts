@@ -128,10 +128,10 @@ test('where two checkouts of one repository are registered, each is its own repo
 })
 
 test('a folder the estate leaves alone stays silent where a repo outside lies in it, named as the folder is spelled or as the repo is registered', () => {
-  const spelled = made({ only: ['web'], config: { leftAlone: ['.worktrees'] } })
+  const spelled = made({ only: ['web'], config: { leftAlone: ['.worktrees', 'scratch'] }, files: { 'hub/scratch/a.md': '# A\n' } })
   const registered = made({ only: ['web', 'api'], config: { leftAlone: ['../web', 'api/docs'] } })
 
-  assert.deepEqual([spelled.repos[0].trees[2], spelled.repos[0].trees[1]].map(cwd => covered(spelled, cwd)), [null, 'repo:web'])
+  assert.deepEqual([spelled.repos[0].trees[2], spelled.repos[0].trees[1], join(spelled.hub, 'scratch')].map(cwd => covered(spelled, cwd)), [null, 'repo:web', null])
   assert.deepEqual([registered.repos[0].checkout, registered.repos[0].trees[1]].map(cwd => covered(registered, cwd)), [null, null])
   assert.deepEqual([registered.repos[1].checkout, join(registered.repos[1].trees[1], 'docs')].map(cwd => covered(registered, cwd)), ['repo:api', null])
 })
@@ -188,6 +188,31 @@ test("a map inside the folder of the repo it registers keeps its own folder, and
   const seen = (cwd: string) => (JSON.parse(run(['where', '--json'], { cwd: join(one.main, cwd), env: one.env }).stdout) as Where).covered
 
   assert.deepEqual(['src', 'hub/notes', 'hub'].map(seen), ['repo:mono', 'inside', 'root'])
+})
+
+test('a clone of another repository inside the estate root is not the repo that is registered above that root', () => {
+  const map = { contextCentral: 1, name: 'acme', repos: [{ name: 'mono', path: '..' }] }
+  const one = checkout({ '.gitignore': 'hub/\n', 'hub/.context-central/estate.json': map }, 'mono')
+  tree(one.base)
+  const nested = join(one.main, 'hub/nested')
+  git(one, one.main, 'init', '-q', nested)
+  git(one, one.main, 'config', '--local', SIGNPOST, join(one.main, 'hub/.context-central'))
+
+  assert.equal((JSON.parse(run(['where', '--json'], { cwd: nested, env: one.env }).stdout) as Where).covered, 'inside')
+  assert.equal((JSON.parse(run(['where', '--json'], { cwd: one.main, env: one.env }).stdout) as Where).covered, 'repo:mono')
+})
+
+test('a submodule in the folder of such a repo finds the map once it is registered and has a signpost of its own', () => {
+  const one = made({ only: ['web'], trees: false })
+  const [{ checkout: web }] = one.repos
+  git(one, web, 'submodule', 'add', '-q', join(one.base, 'source'), 'vendor/lib')
+  const lib = join(web, 'vendor/lib')
+
+  assert.match(where(one, lib).stderr, /no context map found/)
+  writeFileSync(join(one.mapDir, 'estate.json'), JSON.stringify({ contextCentral: 1, name: 'acme', repos: [{ name: 'web', path: '../web' }, { name: 'lib', path: '../web/vendor/lib' }] }))
+  assert.equal(run(['signpost'], withEnv(one, one.hub)).code, 0)
+  assert.equal(whereJson(one, lib).covered, 'repo:lib')
+  assert.equal(whereJson(one, web).covered, 'repo:web')
 })
 
 test('a checkout inside the folder of an inner map is not a repo of its own there, while one whose work tree is registered outside that folder is', () => {
@@ -363,12 +388,12 @@ test('settings in a work tree that lies under a map which does not register the 
 
 test("settings that git tracks in a work tree of such a repo, or that no git can be asked about, are that work tree's own map", () => {
   const one = made({ only: ['web'] })
-  const [kept, unasked] = one.repos[0].trees
-  for (const checkout of [kept, unasked]) withSettingsIn(one, checkout)
+  const [kept, ...unasked] = one.repos[0].trees
+  for (const checkout of [kept, ...unasked]) withSettingsIn(one, checkout)
   git(one, kept, 'add', '-f', '.context-central/estate.json')
 
   assert.equal(whereJson(one, kept).mapDir, join(kept, '.context-central'))
-  assert.equal(whereJson(one, unasked, { PATH: tree(makeTree({})) }).mapDir, join(unasked, '.context-central'))
+  for (const checkout of unasked) assert.equal(whereJson(one, checkout, { PATH: tree(makeTree({})) }).mapDir, join(checkout, '.context-central'))
 })
 
 test("where the map a signpost leads to does not read, settings in a work tree give way to its fault, as drafted ones do to one above it, and a map above a work tree that does not read takes no map of its own from it", () => {

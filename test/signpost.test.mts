@@ -54,6 +54,24 @@ test('signpost leads to a map whose folder holds a space and a letter outside AS
   assert.deepEqual([valueIn(one, web.checkout), whereJson(one, api.checkout).mapDir], [mapDir, mapDir])
 })
 
+test('a repository whose config only names contextcentral, as in the address of a remote, has no signpost', () => {
+  const one = made({ only: ['web'], trees: false, signposts: false })
+  const [{ checkout: web }] = one.repos
+  git(one, web, 'config', '--local', 'remote.origin.url', 'https://acme.invalid/contextcentral.git')
+
+  assert.equal(signpostsLine(one, one.hub), 'FIX  signposts: no map is found from web (no signpost); run context-central signpost')
+  assert.match(where(one, web).stderr, /A map that lies elsewhere may register this repository/)
+})
+
+test('a repo registered inside the estate root and not cloned yet lies inside it too where a signpost leads there by a symbolic link', () => {
+  const one = made({ only: ['web'], trees: false, signposts: false, config: { repos: [{ name: 'web', path: '../web' }, { name: 'part', path: 'later/part' }] } })
+  const link = join(one.base, 'linked')
+  symlinkSync(one.hub, link, 'junction')
+  signpost(one, one.repos[0].checkout, join(link, '.context-central'))
+
+  assert.deepEqual(signposted(one, one.repos[0].checkout), { code: 0, stdout: 'web: has its signpost already\n', stderr: '' })
+})
+
 test('a signpost to a map whose folder is a symbolic link is followed, with each repo counted from the folder that holds the link', () => {
   const one = made({ only: ['web'], trees: false, signposts: false })
   mkdirSync(join(one.hub, 'maps'))
@@ -280,6 +298,16 @@ test('a signpost git cannot read is said to be unread, with the config that hold
   assert.equal(where(one, web.checkout).stderr, `context-central where: no context map found from ${web.checkout}. T${led} "git status", run here, says why.\n`)
   assert.equal(run(['init', '--plain'], withEnv(one, web.checkout)).stderr, `context-central init: t${led} No second map is made here: "git status", run here, says why.\n`)
   assert.equal(signposted(one, one.hub).code, 1)
+})
+
+test('init --plain run again in a repo that has a plain map of its own passes over a signpost that leads nowhere', () => {
+  const one = made({ only: ['web'], trees: false, signposts: false })
+  const [{ checkout: web }] = one.repos
+  assert.equal(run(['init', '--plain'], withEnv(one, web)).code, 0)
+  signpost(one, web, join(one.base, 'gone'))
+
+  assert.equal(run(['init', '--plain'], withEnv(one, web)).code, 0)
+  assert.equal(whereJson(one, web).mapDir, join(web, '.context-central'))
 })
 
 test('init --plain in a repo whose signpost is followed is refused with the map that covers it, in each shape a repo may have', () => {

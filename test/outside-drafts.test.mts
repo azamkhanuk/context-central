@@ -161,6 +161,42 @@ test('where and the index name the work tree, what it is of and what waits in it
   assert.deepEqual(shown(bare.checkout), [`work tree: ${ofBare}`, `Work tree: ${ofBare}. ${HOW}`])
 })
 
+test('a repository kept bare in a .git folder, in a folder a .git file names, or below another checkout is called a repository, and a work tree of it that is registered a checkout', () => {
+  const one = made({ only: ['web', 'bare'], trees: false })
+  git(one, one.base, 'init', '-q')
+  const shown = (cwd: string) => where(one, cwd).stdout.split('\n').find(line => line.startsWith('work tree: '))
+  const { checkout: ofBare } = one.repos[1]
+  assert.equal(shown(ofBare), `work tree: ${ofBare}, of the repository at ${join(one.base, 'bare.git')}`)
+  const [inside, beside] = [join(one.base, 'project'), join(one.base, 'dotted')]
+  for (const [folder, gitFolder] of [[inside, '.git'], [beside, '.bare']]) {
+    mkdirSync(folder)
+    git(one, one.base, 'clone', '-q', '--bare', one.repos[0].checkout, join(folder, gitFolder))
+    for (const name of ['first', 'second']) git(one, join(folder, gitFolder), 'worktree', 'add', '-q', '-b', name, join(folder, name))
+  }
+  writeFileSync(join(beside, '.git'), 'gitdir: ./.bare\n')
+  const ofIt = (path: string, cwd: string) => {
+    writeFileSync(join(one.mapDir, 'estate.json'), JSON.stringify({ contextCentral: 1, name: 'acme', repos: [{ name: 'lib', path }] }))
+    assert.equal(run(['signpost'], withEnv(one, one.hub)).code, 0)
+    return shown(cwd)
+  }
+
+  for (const folder of [inside, beside]) {
+    const [second, name] = [join(folder, 'second'), relative(one.base, folder)]
+    assert.equal(ofIt(`../${name}`, second), `work tree: ${second}, of the repository at ${folder}`)
+    assert.equal(ofIt(`../${name}/first`, second), `work tree: ${second}, of the checkout at ${join(folder, 'first')}`)
+  }
+})
+
+test('doctor in a work tree that holds a map of its own, kept in git, names no draft of another work tree', () => {
+  const one = checkout({ '.context-central/estate.json': { contextCentral: 1, name: 'solo', repos: [{ name: 'solo', path: '.' }] } })
+  tree(one.base)
+  const [next, third] = [workTree(one, join(one.base, 'next'), 'work/next'), workTree(one, join(one.base, 'third'), 'work/third')]
+  mkdirSync(join(third, '.context-central/concepts'))
+  writeFileSync(join(third, '.context-central/concepts/limits.md'), '# Limits\n')
+
+  assert.match(run(['doctor'], { cwd: next, env: one.env }).stdout, /^ok   worktrees$/m)
+})
+
 test("doctor in a work tree of such a repo names the drafts that wait in a work tree of the map's own repository, and a map that does not read in a work tree of the repo takes nothing from the line", () => {
   const one = made({ only: ['web'], files: { 'hub/.gitignore': '.context-central/\n.worktrees/\n' } })
   const [{ trees }] = one.repos
@@ -189,6 +225,8 @@ test("doctor names the drafts that wait in the work trees of the repos outside, 
 
   const expected = `FIX  worktrees: ${[...roots.slice(0, 3)].sort().map(root => `1 draft waits in ${root}`).join('; ')}; run context-central take there`
   for (const cwd of [one.hub, web.checkout, web.trees[1]]) assert.equal(line(cwd), expected, cwd)
+  for (const gone of [web.trees[0], web.trees[2]]) rmSync(gone, { recursive: true })
+  assert.equal(line(one.hub), expected)
   for (const root of roots.slice(0, 3)) take(one, root)
   assert.equal(line(one.hub), 'ok   worktrees')
 })
