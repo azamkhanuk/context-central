@@ -286,6 +286,8 @@ test('a signpost that is passed over is named with where it leads and why, by a 
       }
     }
   }
+  const below = join(checkout, 'docs')
+  assert.equal(where(one, below).stderr, `context-central where: no context map found from ${below}. The signpost of the repository at ${checkout} leads to "" and was not followed: it names no absolute path. ${WRITE_ANEW}\n`)
   assert.equal(existsSync(join(checkout, '.context-central')), false)
   signposted(one, one.hub)
   assert.equal(covered(one, checkout), 'repo:web')
