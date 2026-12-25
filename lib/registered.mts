@@ -43,6 +43,10 @@ export function outsideRepoAt(estateRoot: string, repos: Repo[], dir: string): R
     .sort((a, b) => b.folder.length - a.folder.length)[0] ?? null
 }
 
+export function liesOutside(estateRoot: string, repo: Repo) {
+  return !holds(placeOf(estateRoot), placeOf(resolve(estateRoot, repo.path)))
+}
+
 export function inTheEstate(estateRoot: string, place: string, here: Checkout | null): boolean {
   const root = placeOf(estateRoot)
   if (!here) return holds(root, place)

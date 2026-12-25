@@ -138,6 +138,7 @@ export interface MapLocation {
   configPath: string
   estateRoot: string
   mapDir: string
+  bySignpost: boolean
   workTree: WorkTree | null
   outside: Checkout | null
 }
@@ -184,7 +185,7 @@ export function signpostOf(here: Checkout, env: Env): Signpost | null {
   if (!map) return passedOver('no map is there')
   const repos = reposOf(map)
   if (repos && registeredIn(map.estateRoot, repos, here).length === 0) return passedOver('the map there registers no repo that leads to this repository')
-  return { leadsTo, map, passedOver: null }
+  return { leadsTo, map: { ...map, bySignpost: true }, passedOver: null }
 }
 
 function standsInTheEstate({ estateRoot, workTree }: Around, start: string, place: string, here: Checkout) {
@@ -363,7 +364,7 @@ function realPath(path: string) {
 
 function mapIn(dir: string): Found | null {
   const held = candidates(dir).find(({ configPath }) => isPluginConfig(configPath))
-  return held ? { ...held, mapDir: dirname(held.configPath) } : null
+  return held ? { ...held, mapDir: dirname(held.configPath), bySignpost: false } : null
 }
 
 function mapAbove(start: string): Found | null {
@@ -382,7 +383,7 @@ function isCopy(tree: WorkTree, configPath: string, env: Env) {
   return isPluginConfig(inMain(tree, configPath)) && gitTracks(tree.root, configPath, env) === false
 }
 
-function candidates(dir: string): Omit<Found, 'mapDir'>[] {
+function candidates(dir: string): Omit<Found, 'mapDir' | 'bySignpost'>[] {
   const here = join(dir, CONFIG_FILE)
   return [
     basename(dir) === INNER_DIR ? { layout: 'inner', configPath: here, estateRoot: dirname(dir) } : { layout: 'root', configPath: here, estateRoot: dir },

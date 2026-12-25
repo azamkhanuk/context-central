@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { howItFailed } from './machine.mts'
 import type { Env } from './cli.mts'
 
 export interface WorkTree {
@@ -52,12 +53,21 @@ export function sameRepository(one: Checkout, other: Checkout) {
 }
 
 // Every hook asks this, so git is started only where the repository's own config names the section.
-export function settingOf({ root, git }: Checkout, name: string, env: Env): Setting {
-  const config = join(git, 'config')
+export function settingOf(checkout: Checkout, name: string, env: Env): Setting {
+  const config = configOf(checkout)
   if (!read(config)?.toLowerCase().includes(name.split('.')[0])) return null
-  const { status, stdout } = asked(root, ['config', '--file', config, '--null', '--get', name], env)
+  const { status, stdout } = asked(checkout.root, ['config', '--file', config, '--null', '--get', name], env)
   if (status === 0) return { value: stdout.split('\0')[0] }
   return status === NOT_SO ? null : { unread: config }
+}
+
+export function writeSetting(checkout: Checkout, name: string, value: string, env: Env) {
+  const ended = asked(checkout.root, ['config', '--file', configOf(checkout), '--replace-all', name, value], env)
+  return ended.status === 0 ? null : howItFailed(ended)
+}
+
+export function configOf({ git }: Checkout) {
+  return join(git, 'config')
 }
 
 export function inMain(tree: WorkTree, path: string) {
