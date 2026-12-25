@@ -147,10 +147,28 @@ test('a map that lies in the repository whose other folder it registers answers 
     return [covered, workTree?.root ?? null]
   }
 
-  assert.deepEqual(seen(join(one.main, 'shop')), ['repo:shop', null])
-  assert.deepEqual(seen(join(linked, 'shop')), ['repo:shop', linked])
-  assert.deepEqual(seen(join(one.main, 'hub/notes')), ['inside', null])
-  assert.deepEqual(seen(join(linked, 'hub/notes')), ['inside', linked])
+  const each = () => [join(one.main, 'shop'), join(linked, 'shop'), join(one.main, 'hub/notes'), join(linked, 'hub/notes')].map(seen)
+  const expected = [['repo:shop', null], ['repo:shop', linked], ['inside', null], ['inside', linked]]
+  assert.deepEqual(each(), expected)
+  assert.equal(run(['draft', 'estate.json'], { cwd: join(linked, 'shop'), env: one.env }).stdout, `${join(linked, '.context-central/estate.json')}\n`)
+  assert.deepEqual(each(), expected)
+})
+
+test("settings drafted in a work tree of the map's own repository leave it a work tree, where another work tree of it is registered beside it", () => {
+  const one = checkout({ '.gitignore': '.context-central/\n.worktrees/\n', '.context-central/estate.json': { contextCentral: 1, name: 'acme', repos: [{ name: 'hub', path: '.' }, { name: 'next', path: '../hub-next' }] }, '.context-central/concepts/a.md': '# A\n' }, 'hub')
+  tree(one.base)
+  workTree(one, join(one.base, 'hub-next'), 'work/next')
+  const third = workTree(one, join(one.main, '.worktrees/third'), 'work/third')
+  const from = { cwd: third, env: one.env }
+  const seen = () => run(['where'], from).stdout
+  const before = seen()
+
+  writeFileSync(run(['draft', 'concepts/a.md'], from).stdout.trim(), '# B\n')
+  run(['draft', 'estate.json'], from)
+
+  assert.match(before, /^work tree: /m)
+  assert.equal(seen(), before)
+  assert.equal(run(['take'], from).stdout, 'took concepts/a.md\n')
 })
 
 test('a repo registered in the estate root and again as a work tree outside it is taken from the entry inside, as before', () => {
@@ -325,6 +343,24 @@ test("a map of the root layout at the top of a work tree in the map's folder is 
   assert.equal(whereJson(one, inHub).mapDir, inHub)
 })
 
+test('settings in a work tree that lies under a map which does not register the repo are its own, whether a signpost or a record of drafts is there', () => {
+  const one = made({ only: ['web', 'api'], signposts: false, files: { 'other/estate.json': { contextCentral: 1, name: 'other' } } })
+  const [web, api] = one.repos
+  signpost(one, web.checkout, one.mapDir)
+  for (const { name, checkout } of [web, api]) {
+    const under = join(one.base, 'other', name)
+    git(one, checkout, 'worktree', 'add', '-q', '-b', 'work/under', under)
+    mkdirSync(join(under, '.context-central'))
+    writeFileSync(join(under, '.context-central/estate.json'), JSON.stringify(SOLO_CONFIG))
+    if (name === 'api') writeFileSync(join(under, '.context-central/.drafted.json'), '{}\n')
+
+    assert.equal(whereJson(one, under).mapDir, join(under, '.context-central'), name)
+  }
+
+  writeFileSync(join(one.base, 'other/estate.json'), '{ "contextCentral": 1, "name": ')
+  assert.equal(whereJson(one, join(one.base, 'other/web')).mapDir, join(one.base, 'other/web/.context-central'))
+})
+
 test("settings that git tracks in a work tree of such a repo, or that no git can be asked about, are that work tree's own map", () => {
   const one = made({ only: ['web'] })
   const [kept, unasked] = one.repos[0].trees
@@ -335,15 +371,17 @@ test("settings that git tracks in a work tree of such a repo, or that no git can
   assert.equal(whereJson(one, unasked, { PATH: tree(makeTree({})) }).mapDir, join(unasked, '.context-central'))
 })
 
-test("where the map a signpost leads to does not read, settings drafted in a work tree give way to its fault, and a map above a work tree that does not read takes no map from it", () => {
+test("where the map a signpost leads to does not read, settings in a work tree give way to its fault, as drafted ones do to one above it, and a map above a work tree that does not read takes no map of its own from it", () => {
   const signposted = made({ only: ['web'] })
-  const above = made({ only: ['web'], signposts: false })
+  const above = made({ only: ['web', 'api'], signposts: false })
+  const drafted = above.repos[1].trees[2]
+  run(['draft', 'estate.json'], withEnv(above, drafted))
   for (const one of [signposted, above]) {
     withSettingsIn(one, one.repos[0].trees[1])
     withSettingsIn(one, one.repos[0].trees[2])
     writeFileSync(join(one.mapDir, 'estate.json'), '{ "contextCentral": 1, "name": ')
   }
 
-  assert.match(where(signposted, signposted.repos[0].trees[1]).stderr, /estate\.json: not valid JSON/)
+  for (const [one, cwd] of [[signposted, signposted.repos[0].trees[1]], [signposted, signposted.repos[0].trees[2]], [above, drafted]] as const) assert.match(where(one, cwd).stderr, /estate\.json: not valid JSON/, cwd)
   assert.equal(whereJson(above, above.repos[0].trees[2]).mapDir, join(above.repos[0].trees[2], '.context-central'))
 })

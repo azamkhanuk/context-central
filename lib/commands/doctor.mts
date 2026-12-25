@@ -16,7 +16,7 @@ import { folderAt, hubPath, inFlight, listWorkItems } from '../nodes.mts'
 import { presetNamed } from '../presets.mts'
 import { readingTemplateOf } from '../research.mts'
 import { unproven } from '../proof.mts'
-import { estateThatStays, reposOutside, standingOf } from '../signpost.mts'
+import { mainToLeadTo, notYetIn, reposOutside, sameMapIn, standingOf } from '../signpost.mts'
 import { PLUGIN, PLUGIN_ID, evidenceIgnoreRule } from '../templates.mts'
 import { plural } from '../text.mts'
 import { checkoutOf, gitIgnores, holds, linkedTreesOf, linkedWorkTree, mainCheckoutOf, placeOf, realPathOf, workTreesOf } from '../worktree.mts'
@@ -137,9 +137,9 @@ function plainRemote(remote: unknown) {
 }
 
 function signposts(given: Estate, io: Io) {
-  if (reposOutside(given).length === 0) return null
-  const estate = readable(() => estateThatStays(given, io.env))
-  if (!estate) return { note: `this map lies in a git work tree, and the main checkout, ${linkedWorkTree(given.mapDir)?.main}, holds no map that reads, so no signpost can lead there yet` }
+  const main = mainToLeadTo(given, io.env)
+  const estate = main === null ? given : readable(() => sameMapIn(main, given, io.env))
+  if (!estate) return reposOutside(given).length === 0 ? null : { note: `this map lies in a git work tree, and the main checkout, ${main}, holds no map that reads, so no signpost can lead there yet` }
   const found = reposOutside(estate).map(repo => ({ name: repo.name, standing: standingOf(estate, repo, io.env) }))
   const without = found.flatMap(({ name, standing }) => whyNotFound(standing).map(why => `${name} (${why})`))
   const fixes = [
@@ -147,7 +147,11 @@ function signposts(given: Estate, io: Io) {
     ...found.flatMap(({ name, standing }) => whyUnread(standing).map(why => `no map is found from ${name}, since ${why}; run git status in that repo, which says why`)),
   ]
   if (fixes.length > 0) return fixes.join('; ')
-  const notes = found.flatMap(({ name, standing }) => whatAnswers(name, standing).map(what => `${name} ${what}`))
+  const yetToCome = notYetIn(estate, reposOutside(given))
+  const notes = [
+    ...found.flatMap(({ name, standing }) => whatAnswers(name, standing).map(what => `${name} ${what}`)),
+    ...yetToCome.map(({ name }) => `${name} is not registered yet by the map of the main checkout, ${estate.mapDir}, which its signpost would lead to`),
+  ]
   return notes.length > 0 ? { note: notes.join('; ') } : null
 }
 

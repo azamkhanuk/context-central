@@ -47,6 +47,15 @@ export function checkoutOf(dir: string): Checkout | null {
   return { root: above.dir, git: shared ? resolve(admin, shared) : admin, linked: shared !== null }
 }
 
+// Null where no checkout of the repository is the main one, or none that git keeps a word of.
+export function mainOf(here: Checkout, env: Env): string | null {
+  if (!here.linked) return here.root
+  const main = linkedWorkTree(here.root)?.main
+  if (main) return main
+  const setting = settingOf(here, 'core.worktree', env)
+  return setting && 'value' in setting && setting.value ? resolve(here.git, setting.value) : null
+}
+
 export function sameRepository(one: Checkout, other: Checkout) {
   const id = idOf(one.git)
   return id !== null && id === idOf(other.git)

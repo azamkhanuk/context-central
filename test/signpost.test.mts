@@ -86,6 +86,48 @@ test('in a git work tree of the repository that keeps the map, signpost leads to
   assert.deepEqual(signposted(one, next), { code: 1, stdout: '', stderr: `context-central signpost: ${join(next, '.context-central')} lies in a git work tree, which a signpost outlives, and the main checkout, ${one.hub}, holds no such map yet; run context-central signpost there once it does\n` })
   assert.equal(signpostsLine(one, next), noneThere)
   assert.equal(valueIn(one, checkout), one.mapDir)
+  writeFileSync(join(next, '.context-central/estate.json'), JSON.stringify(SOLO_CONFIG))
+  assert.equal(signpostsLine(one, next), 'ok   signposts')
+})
+
+test('in a git work tree whose branch registers a repo that the main checkout does not register yet, signpost and doctor say so of that repo and see to the others', () => {
+  const one = made({ only: ['web', 'api'], trees: false, signposts: false, files: { 'hub/.gitignore': 'api\n' } })
+  const [web, api] = one.repos
+  for (const args of [['init', '-q', '-b', 'main'], ['add', '-A'], ['commit', '-q', '-m', 'first'], ['worktree', 'add', '-q', '-b', 'work/next', join(one.base, 'hub-next')]]) git(one, one.hub, ...args)
+  const next = join(one.base, 'hub-next')
+  const settingsThere = (repos: { name: string; path: string }[]) => writeFileSync(join(next, '.context-central/estate.json'), JSON.stringify({ contextCentral: 1, name: 'acme', repos }))
+  const notYet = (name: string) => `${name}: nothing written, since the map of the main checkout, ${one.mapDir}, does not register it yet\n`
+
+  settingsThere([{ name: 'api', path: 'api' }])
+  assert.equal(signpostsLine(one, next), 'FIX  signposts: no map is found from web (no signpost), api (no signpost); run context-central signpost')
+  settingsThere([{ name: 'web', path: '../web' }, { name: 'api', path: 'api' }, { name: 'late', path: '../late' }, { name: 'part', path: 'part' }])
+  assert.deepEqual(signposted(one, next), { code: 0, stdout: `web: signpost written in ${configOf(one, web)}, which leads to ${one.mapDir}\napi: signpost written in ${configOf(one, api)}, which leads to ${one.mapDir}\n${notYet('late')}`, stderr: '' })
+  assert.equal(signpostsLine(one, next), `note signposts: late is not registered yet by the map of the main checkout, ${one.mapDir}, which its signpost would lead to`)
+  for (const name of ['late', 'part']) assert.deepEqual(signposted(one, next, name), { code: 1, stdout: notYet(name), stderr: '' })
+  assert.match(signposted(one, next, 'nowhere').stderr, /no repo "nowhere" in this estate\. Its repos: web, api, late, part\./)
+})
+
+test('a map in a submodule is led to in its main checkout from a git work tree of it, and one in a bare repository in the work tree the command is run in', () => {
+  const one = made({ only: ['web', 'api'], trees: false, signposts: false })
+  const [{ checkout: web }, { checkout: api }] = one.repos
+  const settings = (path: string) => JSON.stringify({ contextCentral: 1, name: 'acme', repos: [{ name: 'web', path }] })
+  const commit = (dir: string) => [['init', '-q', '-b', 'main'], ['add', '-A'], ['commit', '-q', '-m', 'first']].forEach(args => git(one, dir, ...args))
+  for (const [name, path] of [['one', web], ['two', api]]) {
+    mkdirSync(join(one.base, name, '.context-central'), { recursive: true })
+    writeFileSync(join(one.base, name, '.context-central/estate.json'), settings(path))
+    commit(join(one.base, name))
+  }
+  mkdirSync(join(one.base, 'over'))
+  git(one, join(one.base, 'over'), 'init', '-q')
+  git(one, join(one.base, 'over'), 'submodule', 'add', '-q', join(one.base, 'one'), 'papers')
+  const [papers, papersNext, bareNext] = [join(one.base, 'over/papers'), join(one.base, 'papers-next'), join(one.base, 'bare-next')]
+  git(one, papers, 'worktree', 'add', '-q', '-b', 'work/next', papersNext)
+  git(one, one.base, 'clone', '-q', '--bare', join(one.base, 'two'), join(one.base, 'two.git'))
+  git(one, join(one.base, 'two.git'), 'worktree', 'add', '-q', bareNext, 'main')
+
+  for (const cwd of [papersNext, bareNext]) assert.equal(signposted(one, cwd).code, 0, cwd)
+
+  assert.deepEqual([web, api].map(dir => valueIn(one, dir)), [papers, bareNext].map(dir => join(dir, '.context-central')))
 })
 
 test('signpost writes anew one that leads to no map or to a map that does not register the repo, with where it led, and leaves one value of several', () => {
@@ -295,12 +337,14 @@ test('a git that does not answer leaves the signpost unread, and the line says s
   assert.match(stderr, new RegExp(`was not followed: git could not read .*\\. "git status", run here, says why\\.\\n$`))
 })
 
-test('doctor says a signpost git cannot read is one, and checks none where git is not on the PATH', () => {
-  const one = made({ only: ['web'], trees: false })
+test('doctor says a signpost git cannot read is one, beside a repo that has none, and checks none where git is not on the PATH', () => {
+  const one = made({ only: ['web', 'api'], trees: false })
   appendFileSync(configOf(one, one.repos[0]), '[broken\n')
 
   assert.equal(signpostsLine(one, one.hub), `FIX  signposts: no map is found from web, since git could not read ${configOf(one, one.repos[0])}; run git status in that repo, which says why`)
   assert.equal(signpostsLine(one, one.hub, { PATH: '' }), 'note signposts: git is not on the PATH, so this was not checked')
+  git(one, one.repos[1].checkout, 'config', '--local', '--unset-all', SIGNPOST)
+  assert.equal(signpostsLine(one, one.hub), `FIX  signposts: no map is found from api (no signpost); run context-central signpost; no map is found from web, since git could not read ${configOf(one, one.repos[0])}; run git status in that repo, which says why`)
 })
 
 test("doctor in a map git keeps at the root of its repository asks git for no ignore rule on a repo registered by a path that leads out, since git add there cannot stage it", () => {

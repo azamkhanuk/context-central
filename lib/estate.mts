@@ -147,6 +147,8 @@ type Found = Omit<MapLocation, 'workTree' | 'outside'>
 
 type Around = Omit<MapLocation, 'outside'>
 
+type Leads = (here: Checkout) => Found | null
+
 export interface Signpost {
   leadsTo: string | null
   map: Found | null
@@ -166,14 +168,22 @@ export const DRAFT_RECORD = '.drafted.json'
 const NO_VALUE = '""'
 
 export function findEstate(startDir: string, env: Env): MapLocation | null {
-  const start = resolve(startDir)
+  const led = new Map<string, Found | null>()
+  const leads = (here: Checkout) => {
+    if (!led.has(here.git)) led.set(here.git, signpostOf(here, env)?.map ?? null)
+    return led.get(here.git) ?? null
+  }
+  return foundWithout([], resolve(startDir), leads, env)
+}
+
+function foundWithout(drafts: string[], start: string, leads: Leads, env: Env): MapLocation | null {
+  const near = mapAbove(start, drafts)
+  if (near && isDraft(near, drafts, leads, env)) return foundWithout([...drafts, realPathOf(near.configPath)], start, leads, env)
   const place = placeOf(start)
   const here = checkoutOf(place)
-  const nearest = mapAbove(start)
-  const beyond = nearest && mapBeyond(nearest, env)
-  const near = beyond ? null : mapAround(start, nearest, env)
-  const led = beyond ?? (near ? null : here && signpostOf(here, env)?.map)
-  const found = led ? { ...led, workTree: null } : near
+  const around = mapAround(start, near, env)
+  const beyond = around ? null : here && leads(here)
+  const found = beyond ? { ...beyond, workTree: null } : around
   if (!found) return null
   return here && !standsInTheEstate(found, start, place, here) ? seenFrom(found, place, here) : { ...found, outside: null }
 }
@@ -205,28 +215,27 @@ function seenFrom(found: Around, place: string, here: Checkout): MapLocation {
   return { ...found, outside: here, workTree: here.linked ? { root: here.root, main } : null }
 }
 
-// Settings drafted in a work tree of a repo outside the estate root stand where a map of that work tree's own would.
-function mapBeyond(near: Found, env: Env): Found | null {
+// Settings in the drafts folder of a work tree are a draft where the map found without them registers a repo outside the estate root there.
+function isDraft(near: Found, drafts: string[], leads: Leads, env: Env) {
   const tree = checkoutOf(placeOf(near.estateRoot))
-  if (!tree?.linked || realPathOf(near.mapDir) !== join(tree.root, INNER_DIR)) return null
-  const next = mapAbove(dirname(tree.root))
-  const above = next && (mapBeyond(next, env) ?? next)
-  if (!above && mapOfMain(tree)) return null
-  const beyond = above ?? signpostOf(tree, env)?.map
-  if (!beyond) return null
-  const repos = reposOf(beyond)
-  const registers = repos ? registeredIn(beyond.estateRoot, repos, tree).some(({ outside }) => outside) : !above
-  return registers && mayHoldDrafts(tree) && gitTracks(tree.root, join(tree.root, INNER_DIR, CONFIG_FILE), env) === false ? beyond : null
+  if (!tree?.linked || realPathOf(near.mapDir) !== join(tree.root, INNER_DIR) || !mayHoldDrafts(tree)) return false
+  const without = foundWithout([...drafts, realPathOf(near.configPath)], tree.root, leads, env)
+  if (!without || !(without.outside || isUnreadMapOf(tree, without, leads))) return false
+  return gitTracks(tree.root, join(tree.root, INNER_DIR, CONFIG_FILE), env) === false
 }
 
-function mapOfMain({ root }: Checkout) {
-  const tree = linkedWorkTree(root)
-  return tree && mapAbove(tree.main)
+function isUnreadMapOf(tree: Checkout, found: MapLocation, leads: Leads) {
+  const led = leads(tree)
+  return reposOf(found) === null && (holdsRecord(tree) || (led !== null && realPathOf(led.configPath) === realPathOf(found.configPath)))
 }
 
 // A hook asks this, and git is not started for a map that such a work tree holds as its own.
 function mayHoldDrafts(tree: Checkout) {
-  return mayHoldSetting(tree, SIGNPOST) || stateOf(join(tree.root, INNER_DIR, DRAFT_RECORD)) === 'file'
+  return mayHoldSetting(tree, SIGNPOST) || holdsRecord(tree)
+}
+
+function holdsRecord({ root }: Checkout) {
+  return stateOf(join(root, INNER_DIR, DRAFT_RECORD)) === 'file'
 }
 
 function reposOf({ configPath }: Found) {
@@ -407,11 +416,11 @@ function mapIn(dir: string): Found | null {
   return held ? { ...held, mapDir: dirname(held.configPath), bySignpost: false } : null
 }
 
-function mapAbove(start: string): Found | null {
+function mapAbove(start: string, drafts: string[] = []): Found | null {
   let dir = start
   for (;;) {
     const map = mapIn(dir)
-    if (map) return map
+    if (map && !drafts.includes(realPathOf(map.configPath))) return map
     const parent = dirname(dir)
     if (parent === dir) return null
     dir = parent

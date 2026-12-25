@@ -1,9 +1,9 @@
 import { statSync } from 'node:fs'
-import { join, relative, resolve } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import { ConfigError } from './errors.mts'
 import { SIGNPOST, coverage, estateAt, findEstate, signpostOf } from './estate.mts'
 import { liesOutside } from './registered.mts'
-import { checkoutOf, configOf, inMain, linkedWorkTree, placeOf, realPathOf, writeSetting } from './worktree.mts'
+import { checkoutOf, configOf, mainOf, placeOf, realPathOf, writeSetting } from './worktree.mts'
 import type { Env } from './cli.mts'
 import type { Estate, MapLocation, Repo, Signpost } from './estate.mts'
 
@@ -19,12 +19,21 @@ export function reposOutside({ estateRoot, config }: Estate) {
   return config.repos.filter(repo => liesOutside(estateRoot, repo))
 }
 
-// A signpost outlives a git work tree, so none leads to the copy of a map that git checked out in one.
-export function estateThatStays(estate: Estate, env: Env): Estate | null {
-  const tree = linkedWorkTree(estate.mapDir)
-  if (!tree) return estate
-  const found = findEstate(inMain(tree, estate.mapDir), env)
-  return found && realPathOf(found.configPath) === realPathOf(inMain(tree, estate.configPath)) ? estateAt(found) : null
+// A signpost outlives a git work tree, so none leads to a map in one whose repository has a main checkout.
+export function mainToLeadTo(estate: Estate, env: Env): string | null {
+  const here = checkoutOf(placeOf(estate.estateRoot))
+  return here?.linked ? mainOf(here, env) : null
+}
+
+export function sameMapIn(main: string, { estateRoot, configPath }: Estate, env: Env): Estate | null {
+  const root = placeOf(estateRoot)
+  const there = join(main, relative(checkoutOf(root)!.root, root), relative(estateRoot, configPath))
+  const found = findEstate(dirname(there), env)
+  return found && realPathOf(found.configPath) === realPathOf(there) ? estateAt(found) : null
+}
+
+export function notYetIn({ config }: Estate, repos: Repo[]) {
+  return repos.filter(({ name }) => !config.repos.some(repo => repo.name === name))
 }
 
 export function standingOf(estate: Estate, repo: Repo, env: Env): Standing {
