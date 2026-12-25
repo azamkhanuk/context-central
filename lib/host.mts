@@ -1,10 +1,10 @@
 import { closeSync, existsSync, openSync, readSync, realpathSync, statSync } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'
-import { CLAUDE_CODE, CLAUDE_CODES_STEPS } from './hosts/claude-code.mts'
+import { CLAUDE_CODE, CLAUDE_CODES_STEPS, claudeCodeLoadsFrom } from './hosts/claude-code.mts'
 import { COPILOT, COPILOTS_OWN_INSTRUCTIONS, COPILOTS_STEPS, copilotInstalls, copilotLoadsAtAStart, copilotLoadsFromAnAddedFolder, foldersAddedToCopilot, foldersToTheStart } from './hosts/copilot.mts'
 import { pluginRoot } from './manifest.mts'
 import { hubPath } from './nodes.mts'
-import { holds, inTree } from './worktree.mts'
+import { holds, inTree, realPathOf } from './worktree.mts'
 import type { Env } from './cli.mts'
 import type { Estate } from './estate.mts'
 
@@ -44,7 +44,7 @@ function runsACopyOfCopilots(env: Env) {
 }
 
 export function loadsHub(host: Host, estate: Estate, startDir: string, env: Env) {
-  if (host !== 'copilot') return true
+  if (host !== 'copilot') return !estate.outside || holds(realPathOf(claudeCodeLoadsFrom(hubPath(estate))), realPathOf(resolve(startDir)))
   const folders = foldersToTheStart(real(resolve(startDir)))
   const ends = [folders[0], folders.at(-1)]
   const hub = hubPath(estate)

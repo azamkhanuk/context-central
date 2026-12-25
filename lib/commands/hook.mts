@@ -1,4 +1,4 @@
-import { readFileSync, realpathSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { ConfigError, messageOf } from '../errors.mts'
 import { coverage, estateAt, findEstate } from '../estate.mts'
 import { hostOf } from '../host.mts'
@@ -8,9 +8,9 @@ import { deliveredAs, formatPointers, formatUnanswered, isReferenceKey, resolveQ
 import { forgetDelivered, loadSession, resetSession, saveSession, touchSession } from '../session.mts'
 import { startText } from '../start-text.mts'
 import { withoutBom } from '../text.mts'
-import { linkedWorkTree } from '../worktree.mts'
+import { linkedWorkTree, realPathOf } from '../worktree.mts'
 import type { Env, Io } from '../cli.mts'
-import type { Estate, MapLocation } from '../estate.mts'
+import type { Estate } from '../estate.mts'
 
 interface HookInput {
   cwd?: string
@@ -53,11 +53,12 @@ export async function run(args: string[], io: Io) {
 function respond(event: string, input: HookInput, env: Env): HookAnswer | null {
   if (!Object.hasOwn(EVENTS, event ?? '')) throw new Error(`unknown hook event "${event}"`)
   const handler = EVENTS[event]
-  const fromTree = input.cwd && linkedWorkTree(input.cwd) ? findEstate(input.cwd, env) : null
-  const startDir = fromTree ? input.cwd : sessionFolder(input, env)
+  const here = input.cwd ? findEstate(input.cwd, env) : null
+  const inTree = input.cwd && here && (here.outside?.linked || linkedWorkTree(input.cwd))
+  const startDir = inTree ? input.cwd : sessionFolder(input, env)
   if (!startDir) return null
-  const found = fromTree ?? findEstate(startDir, env)
-  if (!found || (!fromTree && inAnotherMap(found, input.cwd, env))) return null
+  const found = startDir === input.cwd ? here : findEstate(startDir, env)
+  if (!found || (here && realPathOf(here.configPath) !== realPathOf(found.configPath))) return null
   try {
     const estate = estateAt(found)
     return coverage(estate, startDir) ? handler(estate, input, env, startDir) : null
@@ -70,19 +71,6 @@ function respond(event: string, input: HookInput, env: Env): HookAnswer | null {
 // Copilot names the repository's root as the project folder, where Claude Code names the folder the session started in.
 function sessionFolder(input: HookInput, env: Env) {
   return hostOf(env) === 'copilot' ? input.cwd : env.CLAUDE_PROJECT_DIR || input.cwd
-}
-
-function inAnotherMap(found: MapLocation, cwd: string | undefined, env: Env) {
-  const other = cwd && findEstate(cwd, env)
-  return !!other && real(other.configPath) !== real(found.configPath)
-}
-
-function real(path: string) {
-  try {
-    return realpathSync(path)
-  } catch {
-    return path
-  }
 }
 
 // Copilot names a session to its own hooks as sessionId, and a prompt it hands to an agent comes with that agent's id.
@@ -101,7 +89,7 @@ function sessionStart(estate: Estate, input: HookInput, env: Env, startDir: stri
   if (input.source === 'compact') forgetDelivered(env, input.session_id, isReferenceKey)
   const index = buildIndex(estate, env, { absolute: true, startDir, until: performance.now() + PROOF_MS })
   const text = CARRIES_STATE.includes(input.source) ? withState(estate, index, loadSession(env, input.session_id).active) : index
-  return { ...withContext(env, 'SessionStart', startText(text, hostOf(env), estate, startDir, env).whole), ...resumeNotice(estate, input) }
+  return { ...withContext(env, 'SessionStart', startText(text, hostOf(env), estate, sessionFolder(input, env) ?? startDir, env).whole), ...resumeNotice(estate, input) }
 }
 
 function withState(estate: Estate, index: string, active: string | null) {
