@@ -205,3 +205,48 @@ test('init --plain in a repo whose signpost is followed is refused with the map 
     assert.equal(existsSync(join(checkout, '.context-central')), false)
   }
 })
+
+const signpostsLine = (one: MapWithReposOutside, cwd: string, env: Env = {}) => run(['doctor'], withEnv(one, cwd, env)).stdout.split('\n').find(line => line.includes(' signposts'))
+
+test('doctor in the map names each registered repo outside the estate root from whose folder no map is found, with why, and the command it names ends the line, in each shape a repo may have', () => {
+  const one = made({ signposts: false, trees: false, files: { 'empty/a.txt': 'a\n' } })
+  const [web, api] = one.repos
+  signpost(one, web.checkout, join(one.base, 'empty'))
+  signpost(one, api.checkout, '../hub/.context-central')
+
+  assert.equal(signpostsLine(one, one.hub), `FIX  signposts: no map is found from web (its signpost leads to ${join(one.base, 'empty')}: no map is there), api (its signpost leads to ../hub/.context-central: it names no absolute path), app (no signpost), bare (no signpost), sub (no signpost); run context-central signpost`)
+  assert.equal(run(['doctor'], withEnv(one, one.hub)).code, 1)
+  signposted(one, one.hub)
+  for (const cwd of [one.hub, web.checkout, one.repos[3].checkout]) assert.equal(signpostsLine(one, cwd), 'ok   signposts')
+})
+
+test('doctor says as a note, and as no fix, that a repo outside answers to another map or lies in no git checkout, and leaves a missing folder to its repos line', () => {
+  const repos = [{ name: 'web', path: '../web' }, { name: 'api', path: 'api' }, { name: 'plain', path: '../plain' }, { name: 'gone', path: '../gone' }]
+  const one = made({ only: ['web', 'api'], trees: false, config: { repos }, files: { 'plain/a.txt': 'a\n', 'other/estate.json': { contextCentral: 1, name: 'other', repos: [{ name: 'web', path: '../web' }] } } })
+  const [web, api] = one.repos
+  signpost(one, web.checkout, join(one.base, 'other'))
+  mkdirSync(join(api.checkout, '.context-central'))
+  writeFileSync(join(api.checkout, '.context-central/estate.json'), JSON.stringify(SOLO_CONFIG))
+
+  const notes = `web answers to another map, ${join(one.base, 'other')}; api answers to another map, ${join(api.checkout, '.context-central')}; plain is in no git checkout, so no map is found from its folder`
+  assert.equal(signpostsLine(one, one.hub), `note signposts: ${notes}`)
+  assert.match(run(['doctor'], withEnv(one, one.hub)).stdout, /^FIX {2}repos: no folder at \.\.\/gone; /m)
+  git(one, web.checkout, 'config', '--local', '--unset-all', SIGNPOST)
+  assert.equal(signpostsLine(one, one.hub), 'FIX  signposts: no map is found from web (no signpost); run context-central signpost')
+})
+
+test('doctor says a signpost git cannot read is one, and checks none where git is not on the PATH', () => {
+  const one = made({ only: ['web'], trees: false })
+  appendFileSync(configOf(one, one.repos[0]), '[broken\n')
+
+  assert.equal(signpostsLine(one, one.hub), `FIX  signposts: no map is found from web (its signpost was not followed: git could not read ${configOf(one, one.repos[0])}); run context-central signpost`)
+  assert.equal(signpostsLine(one, one.hub, { PATH: '' }), 'note signposts: git is not on the PATH, so this was not checked')
+})
+
+test("doctor in a map git keeps at the root of its repository asks git for no ignore rule on a repo registered by a path that leads out, since git add there cannot stage it", () => {
+  const one = made({ layout: 'root', only: ['web', 'app'], trees: false })
+  const gitLine = () => run(['doctor'], withEnv(one, one.hub)).stdout.split('\n').find(line => line.includes(' git'))
+  git(one, one.hub, 'init', '-q')
+
+  assert.equal(gitLine(), 'ok   git')
+})

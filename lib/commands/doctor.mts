@@ -16,13 +16,14 @@ import { folderAt, hubPath, inFlight, listWorkItems } from '../nodes.mts'
 import { presetNamed } from '../presets.mts'
 import { readingTemplateOf } from '../research.mts'
 import { unproven } from '../proof.mts'
-import { reposOutside } from '../signpost.mts'
+import { reposOutside, standingOf } from '../signpost.mts'
 import { PLUGIN, PLUGIN_ID, evidenceIgnoreRule } from '../templates.mts'
 import { plural } from '../text.mts'
-import { checkoutOf, gitIgnores, linkedTreesOf, linkedWorkTree, mainCheckoutOf, placeOf, realPathOf, workTreesOf } from '../worktree.mts'
+import { checkoutOf, gitIgnores, holds, linkedTreesOf, linkedWorkTree, mainCheckoutOf, placeOf, realPathOf, workTreesOf } from '../worktree.mts'
 import type { Env, Io } from '../cli.mts'
 import type { Connection } from '../connections.mts'
 import type { Estate, Repo } from '../estate.mts'
+import type { Standing } from '../signpost.mts'
 import type { WorkTree } from '../worktree.mts'
 
 interface Result {
@@ -43,7 +44,7 @@ interface Install {
 
 type Finding = string | Note | null | undefined
 
-export const summary = 'Check the set-up: node, config, hub, lint, links, repos, git, notes, evidence, worktrees, proof, standards, hooks, copies, connections'
+export const summary = 'Check the set-up: node, config, hub, lint, links, repos, signposts, git, notes, evidence, worktrees, proof, standards, hooks, copies, connections'
 
 const MIN_NODE = [24, 3]
 const HOME_SPELLINGS = ['$HOME', '${HOME}', '~']
@@ -51,8 +52,8 @@ const HOME_SPELLINGS = ['$HOME', '${HOME}', '~']
 const oneSeparator = sep === '\\' ? (text: string) => text.replaceAll('\\', '/') : (text: string) => text
 const NONE_RECORDED = 'none is recorded; the plugin works without one, and one is recommended so that a session can read the ticket or the pull request behind the work'
 const CATCH_ALL = ['/*', '*', '/**', '**']
-const ESTATE_CHECKS = { hub, lint, links, repos, git, notes, evidence, worktrees, proof, standards, hooks, copies, connections }
-const ASK_GIT = ['git', 'notes', 'evidence', 'worktrees', 'proof', 'standards']
+const ESTATE_CHECKS = { hub, lint, links, repos, signposts, git, notes, evidence, worktrees, proof, standards, hooks, copies, connections }
+const ASK_GIT = ['signposts', 'git', 'notes', 'evidence', 'worktrees', 'proof', 'standards']
 const NO_GIT = { note: 'git is not on the PATH, so this was not checked' }
 const PLAIN_REMOTES = [/^(?:https?|ssh|git):\/\/(?:(?!-)[\w.~%+-]+@)?[A-Za-z0-9][A-Za-z0-9.-]*(?::\d+)?\/[\w.~/%+-]+$/, /^(?:(?!-)[\w.~%+-]+@)?[A-Za-z0-9][A-Za-z0-9.-]*:(?!\/\/)[\w.~/%+-]+$/]
 const PLAIN_PATH = /^[A-Za-z0-9._][A-Za-z0-9._/-]*$/
@@ -135,11 +136,31 @@ function plainRemote(remote: unknown) {
   return typeof remote === 'string' && PLAIN_REMOTES.some(form => form.test(remote)) ? remote : null
 }
 
+function signposts(estate: Estate, io: Io) {
+  const found = reposOutside(estate).map(repo => ({ name: repo.name, standing: standingOf(estate, repo, io.env) }))
+  const without = found.flatMap(({ name, standing }) => whyNotFound(standing).map(why => `${name} (${why})`))
+  if (without.length > 0) return `no map is found from ${without.join(', ')}; run context-central signpost`
+  const notes = found.flatMap(({ name, standing }) => whatAnswers(standing).map(what => `${name} ${what}`))
+  return notes.length > 0 ? { note: notes.join('; ') } : null
+}
+
+function whyNotFound(standing: Standing) {
+  if (standing.is === 'none') return ['no signpost']
+  if (standing.is !== 'astray') return []
+  const { leadsTo, passedOver } = standing.signpost
+  return [leadsTo === null ? `its signpost was not followed: ${passedOver}` : `its signpost leads to ${leadsTo}: ${passedOver}`]
+}
+
+function whatAnswers(standing: Standing) {
+  if (standing.is === 'elsewhere') return [`answers to another map, ${standing.map}`]
+  return standing.is === 'no repository' ? ['is in no git checkout, so no map is found from its folder'] : []
+}
+
 function git(estate: Estate, io: Io) {
   if (estate.layout !== 'root') return null
   const ask = (args: string[]) => spawnSync('git', args, { cwd: estate.estateRoot, env: io.env, encoding: 'utf8' })
   if (ask(['rev-parse', '--is-inside-work-tree']).stdout?.trim() !== 'true') return null
-  const checkouts = estate.config.repos.filter(repo => repo.path !== '.' && repoExists(estate, repo))
+  const checkouts = estate.config.repos.filter(repo => repo.path !== '.' && holds(estate.estateRoot, resolve(estate.estateRoot, repo.path)) && repoExists(estate, repo))
   const exposed = checkouts.filter(repo => ask(['check-ignore', '-q', repo.path]).status !== 0).map(repo => repo.path)
   if (exposed.length === 0) return null
   return `${exposed.join(', ')} ${exposed.length === 1 ? 'is' : 'are'} not ignored; git add there could stage a checkout; add an allowlist .gitignore`

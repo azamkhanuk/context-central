@@ -23,7 +23,7 @@ function realGit() {
 }
 
 const NOT_CHECKED = 'git is not on the PATH, so this was not checked'
-const WITHOUT_GIT = ['git', 'notes', 'evidence', 'worktrees', 'proof', 'standards'].map(row => `note ${row}: ${NOT_CHECKED}`)
+const WITHOUT_GIT = ['signposts', 'git', 'notes', 'evidence', 'worktrees', 'proof', 'standards'].map(row => `note ${row}: ${NOT_CHECKED}`)
 
 const GIT_IGNORING_WEB_ONLY = 'case "$*" in *rev-parse*) echo true ;; *"check-ignore -q web") exit 0 ;; *) exit 1 ;; esac'
 const GIT_IGNORING_BOTH = 'case "$*" in *rev-parse*) echo true ;; *) exit 0 ;; esac'
@@ -72,7 +72,7 @@ const hooksLine = (result: Result) => result.stdout.split('\n').find(line => lin
 const olderHookIn = (file: string) => `FIX  hooks: an older hook (old-resolver.mjs) for this estate is still set in ${file}; remove it so prompts are not resolved twice`
 const OTHER_HOOK = { hooks: { UserPromptSubmit: [{ hooks: [{ type: 'command', command: 'node ~/tools/remind.mjs' }] }] } }
 
-test('with no git on the PATH the six rows that ask git each say as a note that they were not checked, and doctor exits 0', () => {
+test('with no git on the PATH the seven rows that ask git each say as a note that they were not checked, and doctor exits 0', () => {
   const root = tree(acme({}, BY_A_SERVER))
 
   const result = doctor(root)
@@ -95,7 +95,7 @@ test('a healthy map passes every check', () => {
 
   const result = doctor(root, realGit())
 
-  assert.equal(result.stdout, ['ok   node', 'ok   config', 'ok   hub', 'ok   lint', 'ok   links', 'ok   repos', 'ok   git', 'ok   notes', 'ok   evidence', 'ok   worktrees', 'ok   proof', 'ok   standards', 'ok   hooks', 'ok   copies', 'ok   connections', ''].join('\n'))
+  assert.equal(result.stdout, ['ok   node', 'ok   config', 'ok   hub', 'ok   lint', 'ok   links', 'ok   repos', 'ok   signposts', 'ok   git', 'ok   notes', 'ok   evidence', 'ok   worktrees', 'ok   proof', 'ok   standards', 'ok   hooks', 'ok   copies', 'ok   connections', ''].join('\n'))
   assert.equal(result.code, 0)
 })
 
@@ -759,7 +759,7 @@ test('a hub path that is a folder is a fix, not a crash', () => {
   assert.equal(result.stderr, '')
 })
 
-test('json lists every check with its fix and its note, and with no git on the PATH the six rows that ask git carry that as their note', () => {
+test('json lists every check with its fix and its note, and with no git on the PATH the seven rows that ask git carry that as their note', () => {
   const root = tree(acme({}, GITHUB))
 
   const result = doctor(root, sandbox(), '--json')
@@ -771,6 +771,7 @@ test('json lists every check with its fix and its note, and with no git on the P
     { check: 'lint', ok: true, fix: null, note: null },
     { check: 'links', ok: true, fix: null, note: null },
     { check: 'repos', ok: true, fix: null, note: null },
+    { check: 'signposts', ok: true, fix: null, note: NOT_CHECKED },
     { check: 'git', ok: true, fix: null, note: NOT_CHECKED },
     { check: 'notes', ok: true, fix: null, note: NOT_CHECKED },
     { check: 'evidence', ok: true, fix: null, note: NOT_CHECKED },
