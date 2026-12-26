@@ -180,16 +180,22 @@ _Avoid_: symbol, identifier
 **Counted run**: A run of letters and digits in a query that is not a stop word and is not one or two letters alone; a run that holds a digit always counts. The routes for a node's name and a glossary term match on counted runs, and so does an identifier of one word once they have no answer; a query with none is answered by none of them, nor by the route for an identifier.
 _Avoid_: token, keyword
 
-**Coverage**: Whether the map answers for a given folder: the estate root, a registered repo, a node folder, or anywhere inside an inner-layout repository. A folder in a work tree counts as the same folder of its main checkout. Where there is no coverage the hooks stay silent.
+**Coverage**: Whether the map answers for a given folder: the estate root, a registered repo wherever it lies, a node folder, or anywhere inside an inner-layout repository. A folder in a work tree counts as the same folder of its main checkout, or of the checkout that is registered. Where there is no coverage the hooks stay silent.
 _Avoid_: scope, reach, ownership
+
+**Estate root**: The folder that a repo's `path` in the settings is counted from: the map's own folder in the root layout, and in the inner one the repository that holds the map. A registered repo may lie outside it, by a path that leads out or by a symbolic link.
+_Avoid_: project root, workspace
+
+**Signpost**: One line in a registered repo's own git config, `contextcentral.map`, that holds the absolute path of the map's folder, so that the map is found from a repo outside the estate root. It is followed only where no map is found in the folder or above it, and only to a map that registers a folder of that same repository, not of another clone. Every work tree of the repository shares it and no commit holds it.
+_Avoid_: pointer, link, marker
 
 **Work tree**: A second checkout of a repository that git keeps beside the main one, on a branch of its own. A session in one works on the code there, and the estate's map stays the one map: a work tree holds a map only where git tracks the map and checks it out there.
 _Avoid_:
 
-**Main checkout**: The checkout a work tree was made from, whose folder holds the repository's own git folder. A map kept out of git lives there.
+**Main checkout**: The checkout a work tree was made from, whose folder holds the repository's own git folder. A map kept inside the repository and out of git lives there.
 _Avoid_:
 
-**Draft**: A file of the map as a session in a work tree reads and writes it: a file at the same place under the work tree, which starts as a copy of the map's file and which `take` puts into the map once it is edited. A file at the map's place in a work tree that git does not track there is a draft, never part of a second map. In the main checkout there is no draft, and the map's own file is used.
+**Draft**: A file of the map as a session in a work tree reads and writes it: a file at the same place under the work tree, or under `.context-central/` in the work tree where the repo lies outside the estate root, which starts as a copy of the map's file and which `take` puts into the map once it is edited. A file at the map's place in a work tree that git does not track there is a draft, never part of a second map. In the main checkout there is no draft, and the map's own file is used.
 _Avoid_:
 
 **Connection**: A named way the estate reaches one outside system for one kind of thing: tickets, pull requests, meetings, chat or any other. An estate may have any number, and none is required.

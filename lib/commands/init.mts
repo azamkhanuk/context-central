@@ -2,14 +2,14 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSy
 import { basename, dirname, join, posix, relative, resolve, sep } from 'node:path'
 import { parseArgs } from 'node:util'
 import { PluginError, UsageError } from '../errors.mts'
-import { CONFIG_FILE, CONFIG_MARKER, INNER_DIR, estateAt, findEstate, validateConfig } from '../estate.mts'
+import { CONFIG_FILE, CONFIG_MARKER, INNER_DIR, estateAt, findEstate, signpostPassedOver, validateConfig } from '../estate.mts'
 import { hostFor, hubAtARootOn } from '../host.mts'
 import { LOCK, locked, readThere, readWhole, standsAt, writeWhole } from '../lock.mts'
 import { evidenceIgnoreRule, gitattributesTemplate, gitignoreTemplate, glossaryTemplate, hubTemplate, mapBlock, BLOCK_START, settingsTemplate } from '../templates.mts'
 import { withoutBom } from '../text.mts'
 import { checkoutAround, checkoutsUnder, foldsCase, holds, inGitsOwnFolder, trackedThere } from '../worktree.mts'
 import type { Env, Io } from '../cli.mts'
-import type { Layout, Settings } from '../estate.mts'
+import type { Layout, MapLocation, Settings } from '../estate.mts'
 import type { Host } from '../host.mts'
 import type { InMap } from '../templates.mts'
 
@@ -75,13 +75,16 @@ function madeFolder(path: string) {
 }
 
 function plain(given: string, env: Env, asked: string | undefined): Plan {
+  const found = findEstate(given, env)
+  if (found?.outside) throw alreadyCovered(found)
+  const passedOver = found ? null : signpostPassedOver(given, env)
+  if (passedOver) throw new PluginError(`${passedOver[0]}. No second map is made here: ${passedOver[1]}.`)
   const around = checkoutAround(given)
   if (around && !around.main) throw new PluginError(`${join(around.root, '.git')} is a file that names no work tree, so a plain map there could not be kept out of git; set the map up with /context-central:onboard`)
   const dir = around?.main ?? given
   const name = basename(dir)
   const ours = around ? join(dir, INNER_DIR, CONFIG_FILE) : join(dir, CONFIG_FILE)
-  const found = findEstate(given, env)
-  if (found && found.configPath !== ours) throw new PluginError(`a map already covers this folder: ${found.configPath}`)
+  if (found && found.configPath !== ours) throw alreadyCovered(found)
   const held = found ? estateAt(found).config.hub : null
   if (held !== null && asked !== undefined && asked !== held) throw new PluginError(`this folder's map has its hub at ${held} already, and init --plain does not move it: --hub "${asked}" names another`)
   const hub = held ?? asked ?? hubFound(dir, around !== null, hostFor(env))
@@ -91,6 +94,10 @@ function plain(given: string, env: Env, asked: string | undefined): Plan {
   const keptOutOfGit = [`${INNER_DIR}/`, ...lineFor(landing)]
   const keptOut = { rel: '.git/info/exclude', content: keptOutOfGit.map(line => `${line}\n`).join(''), lines: keptOutOfGit }
   return { dir, answers: { layout: 'inner', config: { name, hub, repos: [{ name, path: '.' }], connections: {} } }, first: found ? [] : [keptOut], fresh: !found }
+}
+
+function alreadyCovered({ configPath }: MapLocation) {
+  return new PluginError(`a map already covers this folder: ${configPath}`)
 }
 
 function hubNamed(asked: string) {

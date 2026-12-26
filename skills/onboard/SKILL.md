@@ -78,6 +78,8 @@ Where `context-central host` printed a part headed `The hub`, the draft's config
 
 The commands in the steps below find the map from the working directory, so run them from `<dir>`.
 
+Where a registered repo lies outside `<dir>`, since its `path` leads out of it or is a symbolic link to a folder elsewhere, no map is found from that repo's own folder yet. Tell the person, without waiting for a yes, that one line goes into that repo's own git config, `contextcentral.map`, which holds the path of the map's folder and which no commit holds. Then run `context-central signpost` from `<dir>`, which writes it for each such repo, and show the lines it prints.
+
 ## 5. Prove each connection
 
 Run `context-central connections`. For each connection, read the reference the person named for it:

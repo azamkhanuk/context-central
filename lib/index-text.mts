@@ -5,6 +5,7 @@ import { draftsDir, waitingIn } from './drafts.mts'
 import { repoAt, standardsFiles } from './estate.mts'
 import { fileAt, hubPath, inFlight, listWorkItems } from './nodes.mts'
 import { rowWords, unproven } from './proof.mts'
+import { whatItIsOf } from './worktree.mts'
 import type { Env } from './cli.mts'
 import type { Connection } from './connections.mts'
 import type { Estate } from './estate.mts'
@@ -79,7 +80,7 @@ function workTreeLines(estate: Estate) {
   const drafts = draftsDir(estate)
   const waiting = drafts ? waitingIn(estate, drafts).length : 0
   return [
-    `Work tree: ${estate.workTree.root}, of the checkout at ${estate.workTree.main}.${drafts ? ` ${HOW_A_FILE_IS_WRITTEN}` : ''}`,
+    `Work tree: ${estate.workTree.root}, of ${whatItIsOf(estate.workTree)}.${drafts ? ` ${HOW_A_FILE_IS_WRITTEN}` : ''}`,
     ...(waiting > 0 ? [`Drafts not yet in the map: ${waiting}, under ${drafts}.`] : []),
   ]
 }

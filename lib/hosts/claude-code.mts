@@ -1,3 +1,5 @@
+import { basename, dirname } from 'node:path'
+
 export interface Step {
   heading: string
   paragraphs: string[]
@@ -6,6 +8,12 @@ export interface Step {
 export const CLAUDE_CODE = {
   title: 'Claude Code',
   setsForACommand: 'CLAUDECODE',
+}
+
+// A session loads a file of the folder it starts in and of each folder above, and one kept in .claude counts for the folder that holds .claude.
+export function claudeCodeLoadsFrom(path: string) {
+  const folder = dirname(path)
+  return basename(folder) === '.claude' ? dirname(folder) : folder
 }
 
 export const CLAUDE_CODES_STEPS: Step[] = [

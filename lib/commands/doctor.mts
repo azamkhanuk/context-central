@@ -1,13 +1,13 @@
 import { spawnSync } from 'node:child_process'
 import { readFileSync, realpathSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join, sep } from 'node:path'
+import { join, resolve, sep } from 'node:path'
 import { parseArgs } from 'node:util'
 import { noteWarnings } from '../citations.mts'
 import { listed, notRunningAs, pinnedAccount, pinnedToken, reachOf, readAs, whyNotStarted } from '../connections.mts'
 import { draftsOf, waitingIn } from '../drafts.mts'
 import { PluginError } from '../errors.mts'
-import { CONFIG_FILE, loadEstate } from '../estate.mts'
+import { CONFIG_FILE, INNER_DIR, loadEstate, whyNoMap } from '../estate.mts'
 import { graphEstate } from '../graph.mts'
 import { copilotInstalls } from '../host.mts'
 import { lintEstate } from '../lint.mts'
@@ -16,12 +16,14 @@ import { folderAt, hubPath, inFlight, listWorkItems } from '../nodes.mts'
 import { presetNamed } from '../presets.mts'
 import { readingTemplateOf } from '../research.mts'
 import { unproven } from '../proof.mts'
+import { mainToLeadTo, notYetIn, reposOutside, sameMapIn, standingOf } from '../signpost.mts'
 import { PLUGIN, PLUGIN_ID, evidenceIgnoreRule } from '../templates.mts'
 import { plural } from '../text.mts'
-import { gitIgnores, linkedWorkTree, mainCheckoutOf, workTreesOf } from '../worktree.mts'
+import { checkoutOf, gitIgnores, holds, linkedTreesOf, linkedWorkTree, mainCheckoutOf, placeOf, realPathOf, workTreesOf } from '../worktree.mts'
 import type { Env, Io } from '../cli.mts'
 import type { Connection } from '../connections.mts'
 import type { Estate, Repo } from '../estate.mts'
+import type { Standing } from '../signpost.mts'
 import type { WorkTree } from '../worktree.mts'
 
 interface Result {
@@ -42,7 +44,7 @@ interface Install {
 
 type Finding = string | Note | null | undefined
 
-export const summary = 'Check the set-up: node, config, hub, lint, links, repos, git, notes, evidence, worktrees, proof, standards, hooks, copies, connections'
+export const summary = 'Check the set-up: node, config, hub, lint, links, repos, signposts, git, notes, evidence, worktrees, proof, standards, hooks, copies, connections'
 
 const MIN_NODE = [24, 3]
 const HOME_SPELLINGS = ['$HOME', '${HOME}', '~']
@@ -50,8 +52,8 @@ const HOME_SPELLINGS = ['$HOME', '${HOME}', '~']
 const oneSeparator = sep === '\\' ? (text: string) => text.replaceAll('\\', '/') : (text: string) => text
 const NONE_RECORDED = 'none is recorded; the plugin works without one, and one is recommended so that a session can read the ticket or the pull request behind the work'
 const CATCH_ALL = ['/*', '*', '/**', '**']
-const ESTATE_CHECKS = { hub, lint, links, repos, git, notes, evidence, worktrees, proof, standards, hooks, copies, connections }
-const ASK_GIT = ['git', 'notes', 'evidence', 'worktrees', 'proof', 'standards']
+const ESTATE_CHECKS = { hub, lint, links, repos, signposts, git, notes, evidence, worktrees, proof, standards, hooks, copies, connections }
+const ASK_GIT = ['signposts', 'git', 'notes', 'evidence', 'worktrees', 'proof', 'standards']
 const NO_GIT = { note: 'git is not on the PATH, so this was not checked' }
 const PLAIN_REMOTES = [/^(?:https?|ssh|git):\/\/(?:(?!-)[\w.~%+-]+@)?[A-Za-z0-9][A-Za-z0-9.-]*(?::\d+)?\/[\w.~/%+-]+$/, /^(?:(?!-)[\w.~%+-]+@)?[A-Za-z0-9][A-Za-z0-9.-]*:(?!\/\/)[\w.~/%+-]+$/]
 const PLAIN_PATH = /^[A-Za-z0-9._][A-Za-z0-9._/-]*$/
@@ -84,7 +86,7 @@ function describe({ check, ok, fix, note }: Result) {
 function load(io: Io): { estate?: Estate; fix?: string } {
   try {
     const estate = loadEstate(io.cwd, io.env)
-    return estate ? { estate } : { fix: `no context map found from ${io.cwd}; context-central init --plain --dry-run lists what a plain map would write here, and /context-central:onboard sets a map up` }
+    return estate ? { estate } : { fix: whyNoMap(io.cwd, io.env, command => command).join('; ') }
   } catch (error) {
     if (!(error instanceof PluginError)) throw error
     return { fix: error.message }
@@ -134,11 +136,49 @@ function plainRemote(remote: unknown) {
   return typeof remote === 'string' && PLAIN_REMOTES.some(form => form.test(remote)) ? remote : null
 }
 
+function signposts(given: Estate, io: Io) {
+  const main = mainToLeadTo(given, io.env)
+  const estate = main === null ? given : readable(() => sameMapIn(main, given, io.env))
+  if (!estate) return reposOutside(given).length === 0 ? null : { note: `this map lies in a git work tree, and the main checkout, ${main}, holds no map that reads, so no signpost can lead there yet` }
+  const found = reposOutside(estate).map(repo => ({ name: repo.name, standing: standingOf(estate, repo, io.env) }))
+  const without = found.flatMap(({ name, standing }) => whyNotFound(standing).map(why => `${name} (${why})`))
+  const fixes = [
+    ...(without.length > 0 ? [`no map is found from ${without.join(', ')}; run context-central signpost`] : []),
+    ...found.flatMap(({ name, standing }) => whyUnread(standing).map(why => `no map is found from ${name}, since ${why}; run git status in that repo, which says why`)),
+  ]
+  if (fixes.length > 0) return fixes.join('; ')
+  const yetToCome = notYetIn(estate, reposOutside(given))
+  const notes = [
+    ...found.flatMap(({ name, standing }) => whatAnswers(name, standing).map(what => `${name} ${what}`)),
+    ...yetToCome.map(({ name }) => `${name} is not registered yet by the map of the main checkout, ${estate.mapDir}, which its signpost would lead to`),
+  ]
+  return notes.length > 0 ? { note: notes.join('; ') } : null
+}
+
+function whyNotFound(standing: Standing) {
+  if (standing.is === 'none') return ['no signpost']
+  if (standing.is !== 'astray' || standing.signpost.leadsTo === null) return []
+  return [`its signpost leads to ${standing.signpost.leadsTo}: ${standing.signpost.passedOver}`]
+}
+
+function whyUnread(standing: Standing) {
+  return standing.is === 'astray' && standing.signpost.leadsTo === null ? [standing.signpost.passedOver] : []
+}
+
+function whatAnswers(name: string, standing: Standing) {
+  if (standing.is === 'no repository') return ['is in no git checkout, so no map is found from its folder']
+  if (standing.is !== 'elsewhere') return []
+  const { map, bySignpost, covers } = standing
+  if (covers) return [`answers to another map, ${map}`]
+  if (!bySignpost) return [`is given nothing, since another map, ${map}, is found from its folder first and does not cover it`]
+  return [`is given nothing, since the signpost of its repository leads to another map, ${map}, which does not cover it; context-central signpost ${name} moves it here`]
+}
+
 function git(estate: Estate, io: Io) {
   if (estate.layout !== 'root') return null
   const ask = (args: string[]) => spawnSync('git', args, { cwd: estate.estateRoot, env: io.env, encoding: 'utf8' })
   if (ask(['rev-parse', '--is-inside-work-tree']).stdout?.trim() !== 'true') return null
-  const checkouts = estate.config.repos.filter(repo => repo.path !== '.' && repoExists(estate, repo))
+  const checkouts = estate.config.repos.filter(repo => repo.path !== '.' && holds(estate.estateRoot, resolve(estate.estateRoot, repo.path)) && repoExists(estate, repo))
   const exposed = checkouts.filter(repo => ask(['check-ignore', '-q', repo.path]).status !== 0).map(repo => repo.path)
   if (exposed.length === 0) return null
   return `${exposed.join(', ')} ${exposed.length === 1 ? 'is' : 'are'} not ignored; git add there could stage a checkout; add an allowlist .gitignore`
@@ -186,14 +226,36 @@ function keptOutYetNotIgnored(files: string[], ignoredByGit: Set<string>, matche
 }
 
 function worktrees(estate: Estate, io: Io) {
-  const own = estate.workTree ? null : linkedWorkTree(estate.mapDir)
+  const tree = estate.outside ? null : estate.workTree
+  const own = tree ? null : linkedWorkTree(estate.mapDir)
   if (own && gitIgnores(own.root, estate.configPath, io.env)) return `the map sits in a work tree, ${own.root}, and git ignores it there, so it goes when the work tree is removed; set the map up in the main checkout, ${own.main}`
-  const main = estate.workTree?.main ?? mainCheckoutOf(estate.mapDir)
-  if (own || !main) return null
-  const roots = [...new Set([...workTreesOf(main), ...(estate.workTree ? [estate.workTree.root] : [])])].sort()
-  const waiting = roots.map(root => ({ root, count: draftsWaiting(estate, { root, main }, io.env) })).filter(({ count }) => count > 0)
+  const main = own ? null : (tree?.main ?? mainCheckoutOf(estate.mapDir))
+  const ofTheMap = main ? [...new Set([...workTreesOf(main), ...(tree ? [tree.root] : [])])].map(root => ({ root, count: draftsWaiting(estate, { root, main }, io.env) })) : []
+  const ofReposOutside = treesOutside(estate).map(root => ({ root, count: draftsWaitingOutside(estate, root, io.env) }))
+  const waiting = [...ofTheMap, ...ofReposOutside].filter(({ count }) => count > 0).sort((a, b) => (a.root < b.root ? -1 : 1))
   if (waiting.length === 0) return null
   return `${waiting.map(({ root, count }) => `${count} ${count === 1 ? 'draft waits' : 'drafts wait'} in ${root}`).join('; ')}; run context-central take there`
+}
+
+function treesOutside(estate: Estate) {
+  const repositories = reposOutside(estate).flatMap(repo => checkoutOf(placeOf(resolve(estate.estateRoot, repo.path)))?.git ?? [])
+  return [...new Set(repositories.flatMap(linkedTreesOf))].filter(root => folderAt(join(root, INNER_DIR)))
+}
+
+function draftsWaitingOutside(estate: Estate, root: string, env: Env) {
+  return readable(() => {
+    const there = loadEstate(root, env)
+    return there?.workTree && there.outside && realPathOf(there.configPath) === realPathOf(estate.configPath) ? draftsWaiting(there, there.workTree, env) : null
+  }) ?? 0
+}
+
+function readable<T>(read: () => T): T | null {
+  try {
+    return read()
+  } catch (error) {
+    if (!(error instanceof PluginError)) throw error
+    return null
+  }
 }
 
 function draftsWaiting(estate: Estate, tree: WorkTree, env: Env) {

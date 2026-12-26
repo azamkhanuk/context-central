@@ -2,13 +2,13 @@ import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { ACME_FILES, REPO, SOLO_STATE, acme, checkout, disposable, git, makeTree, run, solo, workTree } from './helpers.mts'
+import { ACME_FILES, REPO, SOLO_STATE, acme, byTrueNames, checkout, disposable, git, makeTree, run, solo, workTree } from './helpers.mts'
 import type { Checkout, Json } from './helpers.mts'
 
 const SKILLS = ['onboard', 'standards', 'research', 'prep', 'design', 'implement', 'checkpoint']
 const USER_ONLY = ['onboard', 'standards', 'research', 'prep', 'design', 'implement']
 const AGENTS = ['reader', 'fetcher', 'reviewer', 'sweeper', 'web-reader']
-const COMMANDS = ['config', 'where', 'work', 'resolve', 'index', 'note', 'graph', 'lint', 'doctor', 'detect', 'init', 'wrapper', 'budget', 'slice', 'fetch', 'evidence', 'connections', 'standards', 'draft', 'take', 'proof', 'research', 'host']
+const COMMANDS = ['config', 'where', 'work', 'resolve', 'index', 'note', 'graph', 'lint', 'doctor', 'detect', 'init', 'wrapper', 'budget', 'slice', 'fetch', 'evidence', 'connections', 'standards', 'signpost', 'draft', 'take', 'proof', 'research', 'host']
 const SKILL_FIELDS = [
   'name', 'description', 'when_to_use', 'argument-hint', 'arguments', 'disable-model-invocation', 'user-invocable', 'allowed-tools',
   'disallowed-tools', 'model', 'effort', 'context', 'agent', 'background', 'hooks', 'paths', 'shell', 'metadata', 'license', 'compatibility',
@@ -38,6 +38,7 @@ const FLAGS: Record<string, string[]> = {
   connections: ['json', 'presets', 'ticket', 'pr', 'item'],
   evidence: ['item', 'as'],
   standards: ['json'],
+  signpost: [],
   draft: [],
   take: ['over'],
   proof: ['repo', 'folder', 'check', 'exit'],
@@ -339,6 +340,20 @@ test('design and implement name the line standards prints for a repo the map doe
   assert.equal(result.code, 1)
   assert.match(result.stderr, /^context-central standards: no repo "billing" in this estate\./)
   for (const name of ['design', 'implement']) assert.ok(skillText(name).includes('`no repo "<repo>" in this estate`'), name)
+})
+
+test('onboard runs signpost once the map is written, which has the map found from a repo the answers register outside the folder and prints a line for it', () => {
+  const made = byTrueNames(checkout({ 'README.md': '# web\n' }, 'web', { 'answers.json': { layout: 'root', git: false, config: { contextCentral: 1, name: 'acme', repos: [{ name: 'web', path: '../web' }] } } }))
+  const estate = join(tree(made.base), 'acme')
+  mkdirSync(estate)
+  const options = { cwd: estate, env: made.env }
+
+  run(['init', '--from', join(made.base, 'answers.json')], options)
+  const written = run(['signpost'], options)
+
+  assert.equal(step('onboard', '4. Write the map').includes('run `context-central signpost`'), true)
+  assert.deepEqual(written, { code: 0, stdout: `web: signpost written in ${join(made.main, '.git/config')}, which leads to ${estate}\n`, stderr: '' })
+  assert.equal(git(made, made.main, 'config', '--local', '--get', 'contextcentral.map').stdout, `${estate}\n`)
 })
 
 test('the onboard draft carries whether evidence is committed', () => {

@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { howItFailed } from './machine.mts'
 import type { Env } from './cli.mts'
 
 export interface WorkTree {
@@ -8,8 +9,17 @@ export interface WorkTree {
   main: string
 }
 
+export interface Checkout {
+  root: string
+  git: string
+  linked: boolean
+}
+
+export type Setting = { value: string } | { unread: string } | null
+
 const GIT = '.git'
 const GITDIR = /^gitdir:\s*(.+?)\s*$/m
+const BARE = /^\s*bare\s*=\s*true\s*$/im
 const LISTED_ROOT = /^worktree (.+)$/gm
 const LISTED_BARE = /^bare$/m
 const GIT_TIMEOUT_MS = 5000
@@ -25,6 +35,51 @@ export function linkedWorkTree(dir: string): WorkTree | null {
   if (!root || !admin || !shared) return null
   const common = resolve(admin, shared)
   return basename(common) === GIT ? { root, main: spelledFrom(root, admin, dirname(common)) } : null
+}
+
+// A submodule and a clone whose git folder is kept apart have a .git file too, and only a linked work tree's folder names a shared one.
+export function checkoutOf(dir: string): Checkout | null {
+  const above = checkoutAbove(resolve(dir))
+  if (!above) return null
+  if (!above.linked) return { root: above.dir, git: join(above.dir, GIT), linked: false }
+  const admin = adminFolder(above.dir)
+  if (!admin || !entryAt(admin)) return null
+  const shared = read(join(admin, 'commondir'))
+  return { root: above.dir, git: shared ? resolve(admin, shared) : admin, linked: shared !== null }
+}
+
+// Null where no checkout is the main one, in a bare repository, and where git keeps no word of the place of the main one and answers with its own folder.
+export function mainOf(here: Checkout, env: Env): string | null {
+  const [bare, top] = asked(here.git, ['--git-dir', here.git, 'rev-parse', '--is-bare-repository', '--show-toplevel'], env).stdout?.split('\n') ?? []
+  if (bare !== 'false') return null
+  return linkedWorkTree(here.root)?.main ?? (realPathOf(top) === realPathOf(here.git) ? null : resolve(top))
+}
+
+export function sameRepository(one: Checkout, other: Checkout) {
+  const id = idOf(one.git)
+  return id !== null && id === idOf(other.git)
+}
+
+// Every hook asks this, so git is started only where the repository's own config names the section.
+export function settingOf(checkout: Checkout, name: string, env: Env): Setting {
+  if (!mayHoldSetting(checkout, name)) return null
+  const config = configOf(checkout)
+  const { status, stdout } = asked(checkout.root, ['config', '--file', config, '--null', '--get', name], env)
+  if (status === 0) return { value: stdout.split('\0')[0] }
+  return status === NOT_SO ? null : { unread: config }
+}
+
+export function mayHoldSetting(checkout: Checkout, name: string) {
+  return read(configOf(checkout))?.toLowerCase().includes(name.split('.')[0]) ?? false
+}
+
+export function writeSetting(checkout: Checkout, name: string, value: string, env: Env) {
+  const ended = asked(checkout.root, ['config', '--file', configOf(checkout), '--replace-all', name, value], env)
+  return ended.status === 0 ? null : howItFailed(ended)
+}
+
+export function configOf({ git }: Checkout) {
+  return join(git, 'config')
 }
 
 export function inMain(tree: WorkTree, path: string) {
@@ -76,6 +131,26 @@ export function workTreesOf(main: string) {
       return root && entryAt(root)?.isDirectory() ? [root] : []
     })
     .sort()
+}
+
+export function linkedTreesOf(git: string) {
+  const admins = join(git, 'worktrees')
+  return namesIn(admins).flatMap(name => {
+    const ownGit = read(join(admins, name, 'gitdir'))
+    const tree = ownGit && checkoutOf(dirname(resolve(admins, name, ownGit)))
+    return tree ? [tree.root] : []
+  })
+}
+
+// A sparse checkout has git move the word bare to config.worktree.
+function isBare(here: Checkout) {
+  return [configOf(here), join(here.git, 'config.worktree')].some(config => BARE.test(read(config) ?? ''))
+}
+
+export function whatItIsOf({ main }: WorkTree) {
+  const here = entryAt(join(main, GIT)) ? checkoutOf(main) : null
+  const isACheckout = here !== null && (here.linked || !isBare(here))
+  return `the ${isACheckout ? 'checkout' : 'repository'} at ${main}`
 }
 
 export function gitTracks(dir: string, path: string, env: Env) {
@@ -145,6 +220,10 @@ function checkoutAbove(start: string) {
 function gitSays(dir: string, flags: string[], env: Env) {
   const { status, stdout } = asked(dir, ['rev-parse', ...flags], env)
   return status === 0 ? stdout.split('\n').slice(0, flags.length) : []
+}
+
+export function placeOf(path: string): string {
+  return entryAt(path) || dirname(path) === path ? realPathOf(path) : join(placeOf(dirname(path)), basename(path))
 }
 
 // The native call alone gives a short name of Windows, such as RUNNER~1, in full, as git does.
